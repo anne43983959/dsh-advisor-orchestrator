@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、出口 IP／Clash 美国节点保护与会话级许可控制。
 
-> 当前版本：`0.1.0-dev.27`（Windows 优先的开发预览）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前版本：`0.1.0-dev.28`（Windows 优先的开发预览）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
 ## 功能总览
@@ -118,6 +118,14 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 全局进程枚举只读 Windows `tasklist.exe /FO CSV /NH` 的 executable 镜像名，不读取命令行或窗口内容。识别的族包括 `codex.exe`（及 app/desktop/cli/ide/harness 命名变体）、`agy.exe`、`antigravity.exe`（及对应 CLI 变体）；明确排除 `codex-windows-sandbox-service`、`codex-code-mode-host`、`codex-command-runner`、helper、updater、DSH 自身及无关进程。插件内部的一次性额度查询子进程若镜像名匹配，也可能短暂点亮。
 
 许可状态写入 `session-policy.json`，按每个 DSH 会话独立保存，默认 `true`。禁用会话的宿主工具入口立即拒绝该会话的 10 个 Advisor 工具：`codex_consult`、`codex_continue`、`codex_wait`、`codex_get`、`codex_cancel`、`codex_interject`、`codex_status`、`codex_history`、`codex_usage`、`antigravity_consult`，错误码 `ADV_DISABLED`。共享 `adv_*`、`codex_quota`、`antigravity_quota` 及其他会话不受影响。禁用不会自动终止此前已运行的回合；可通过终端停止按钮或控制 API 取消。
+
+## OPE 对 ADV 降智的警觉
+
+随包正式技能要求 Operator（OPE）不能无条件信任 ADV 输出，应持续警觉明显降智特征，包括反复忽略明确要求、已确认事实、工具证据或纠正，持续自相矛盾／循环空转，编造不存在的文件、工具或执行结果，以及同一任务输出质量断崖式退化。单次笔误、任务困难、合理分歧、额度或网络／工具故障、取消与截断不等同于降智。
+
+一旦出现明显降智特征，OPE 应暂停继续调用该 ADV，不把可疑输出作为可靠结论执行、包装或冒充权威最终答复；除用户已有明确授权外，不静默切换到其他后端。OPE 必须如实告诉用户观察到哪些具体特征、判断依据与不确定性、受影响的后端／会话、哪些结果未验证、已经暂停的动作、仍有效的进展和剩余任务。该规则是技能层的质量行为约束，不是模型能力的自动检测或硬编码开关；是否恢复使用或调整持久会话许可由用户决定。
+
+详情见技能入口「OPE 对 ADV 降智的警觉」、Operator 卷一第 9 节与 Operator 卷二第 8 节。
 
 ## 美国节点强制前置
 
