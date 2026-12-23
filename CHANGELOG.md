@@ -8,7 +8,7 @@
 - `AdvisorService` 引入约 120ms 节流的本地会话日志增量写盘；Codex 流式可见阶段／工具事件以及 Antigravity 的文本增量在运行期间即可落盘。新增 `displaySnapshot`／`GET /display` 只从磁盘重建状态、entries 与 transcript，不接触 CLI 句柄、实时 invocation 或租约；重开页面允许延迟并可回放。
 - 状态栏只显示 CLI 运行中／空闲及回合状态，移除租约数、临时运行、持久运行、回收等页面绑定状态。`停止本轮`仍为用户显式取消动作，不是生命周期钩子。旧 `/control` 租约协议仅兼容保留，不影响 CLI。
 - `GET /quota` 改为只读缓存，不再因页面轮询触发额度 CLI；宿主回合结束刷新与 Operator 额度工具主动刷新不变。
-- IP 自检徽标新增蓝框蓝字「IP 自检 · 合规 · CLI 未启动」：公网出口 US 且确认没有已启动的 Codex／Antigravity CLI（仅桌面 app 不算 CLI）；US 且有 CLI 活动维持绿框绿字，非美国／失败红，检测中灰。CLI 活跃检测失败不冒称未启动。`/ip-check` 增加 `cli_state`、`cli_running`、`cli_processes` 元数据。
+- IP 自检徽标新增蓝框蓝字「IP 自检 · 合规 · CLI 未启动」：公网出口 US 且确认没有已启动的 Codex／Antigravity CLI（已实测的 Antigravity 桌面壳不计为 CLI，Codex 以 codex.exe Harness 进程计）；US 且有 CLI 活动维持绿框绿字，非美国／失败红，检测中灰。CLI 活跃检测失败不冒称未启动。`/ip-check` 增加 `cli_state`、`cli_running`、`cli_processes` 元数据。
 - 正式技能入口与 Operator 卷一同步新显示语义及 IP 四种颜色；测试增至 36 项。
 
 ## 0.1.0-dev.28 — OPE 对 ADV 降智的警觉

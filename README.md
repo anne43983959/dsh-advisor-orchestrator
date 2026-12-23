@@ -106,7 +106,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 | 查询失败 | 红框红字「IP 自检 · 检测失败」，不误报为美国 |
 | 检测中 | 中性灰 |
 
-出口国家依次查询 `api.country.is`、`ipwho.is`、`ipinfo.io`，只发送无用户数据的 HTTPS GET；不读取或落盘公网 IP。颜色综合出口国家与 CLI 启动态：只有 US 且确认无已启动 CLI 才显示蓝色；仅桌面 app 活跃不算 CLI 已启动；进程检测失败时不冒称未启动，按保守的绿色显示并在提示中说明。
+出口国家依次查询 `api.country.is`、`ipwho.is`、`ipinfo.io`，只发送无用户数据的 HTTPS GET；不读取或落盘公网 IP。颜色综合出口国家与 CLI 启动态：只有 US 且确认无已启动 CLI 才显示蓝色；已实测的 `Antigravity.exe` 桌面壳本身不计为 CLI（`agy.exe` 才计入），Codex 以 `codex.exe` Harness 进程计为已启动。进程检测失败时不冒称未启动，按保守的绿色显示并在提示中说明。
 
 ### Composer `Advisor CLI` 胶囊
 
