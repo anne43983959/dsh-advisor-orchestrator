@@ -1,0 +1,108 @@
+# Operator 卷一：普通咨询（与 Advisor 协作）
+
+> 读者：DSH Operator。性质：普通咨询模式操作说明。本卷中 Operator 负责分析用户输入、执行、核验并撰写最终回复；Advisor 只提供建议。进入升格模式后改用 [Operator 卷二](operator-vol2-orchestrator.md)：分析输入与撰写最终回复都由升格后的 ORC 承担。返回入口：[协作入口](../SKILL.md)。
+
+## 1. 何时咨询 Advisor
+
+- 常规、机械、证据充分的任务由当前 Operator 直接完成。
+- 高难方法、根因不确定、高风险架构取舍、连续失败、用户要求第二意见时，向 Advisor 提供已有证据并请求独立研判。
+- 给 Advisor 的输入应包含：目标、已确认事实、约束、候选方案、需要判断的问题与期望产物。推断要与事实分开。
+- Advisor 的规划权威限于协助完成用户目标，不高于用户当前授权、DSH 审批、权限和预算；最终建议采纳与用户交付仍由 Operator 负责。
+
+## 2. 两个 Advisor 后端与选型
+
+**默认原则：使用当前性能最好的可用模型，并开启该模型支持的最大思考强度。写作任务按需交给 Gemini；写作优先选择 Antigravity 的 Gemini 而非 Codex，因为 Gemini 的文笔更好。**
+
+| 后端 | 默认与写作策略 | 专属工具与命名 | 会话特性 |
+| --- | --- | --- | --- |
+| Codex Advisor | 通用咨询、规划、评审、分析；选择该后端当前性能最好的可用模型并开启最高实际思考档 | `codex_*`（Codex 专属工具以前缀区分） | 每 DSH 会话一个持久原生线程；`codex_consult` 首次创建，`codex_continue` 续聊 |
+| Antigravity Advisor | 通用任务同样择优并开最高档；写作任务按需启用，优先于 Codex，使用 Gemini 写作模型。通用非写作任务用通用最优档 | `antigravity_consult` | 每 DSH 会话一个官方 conversation ID；再次调用 `antigravity_consult` 续聊 |
+
+**表注／可用模型清单（当前快照，2026-12-23）**：以下为当时官方 CLI 实际报告的可用列表，按账户、套餐、版本和节点可能变化；调用前以官方实时列表为准。
+
+| 后端／分组 | 当前可见模型 ID | 支持思考档 | 路由说明 |
+| --- | --- | --- | --- |
+| Codex · ChatGPT Plus 官方 `.codex` | `gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6-astra`、`gpt-6-sol` | `low`、`medium`、`high`、`xhigh`、`max`、`ultra` | 当前更高能力档；按任务实测择优并开最高合适档 |
+| Codex · 快速／旧代 | `gpt-6-luna`、`gpt-5.6-luna` | `low`、`medium`、`high`、`xhigh`、`max` | 轻量或旧代兼容；`gpt-5.6-luna` 仅当前冒烟测试映射，不是全局默认 |
+| Antigravity · Gemini Hydrogen | `gemini-4-hydrogen-xhigh`、`gemini-4-hydrogen-high`、`gemini-4-hydrogen-medium`、`gemini-4-hydrogen-low` | `low`、`medium`、`high`、`xhigh` | 通用 `advice` 当前默认 `gemini-4-hydrogen-xhigh` |
+| Antigravity · Gemini Helium | `gemini-helium-xhigh`、`gemini-helium-high`、`gemini-helium-medium`、`gemini-helium-low` | `low`、`medium`、`high`、`xhigh` | 写作按需优先 `gemini-helium-xhigh` |
+
+- Codex 插件默认运行配置已改为官方 `~/.codex` 与 bundled `codex.exe`，ChatGPT Plus 登录态由官方 CLI 自管；旧 DeepSeek-backed `codex-ds` 仅作显式覆盖保留。调用 `codex_consult` 可传 `model`、`reasoning_effort`、`fresh:true` 创建并映射新线程；`codex_continue` 沿用已存模型与档位。
+- Antigravity 当前官方最高实际档到 `xhigh`，不接受 `max`；Codex 当前列表的 `max`／`ultra` 是否适合任务按账户实测，不冒称所有模型均支持。所列具体型号只是当前快照。
+
+- 当前 Antigravity Hydrogen／Helium 最高实际思考档是 `xhigh`；官方 CLI 拒绝这些模型的 `--effort max`，因此使用官方 `-xhigh` 模型档位表达最大强度，不传无效旗标。
+- **写作任务按需优先 Gemini**：当任务目标是写作、润色、风格优化或文案创作时，优先调用 `antigravity_consult({ task_kind:"writing", prompt })`；当前该路由使用 Gemini Helium 最高实际档 `gemini-helium-xhigh`。不要仅因普通分析、代码或规划会输出自然语言文字就当作写作任务。
+- Codex 仍可处理其擅长的通用咨询与工程评审；若用户明确指定 Codex 做某写作任务则服从用户，并如实报告其实际配置。
+- 工具命名约定：Codex 专属工具统一 `codex_` 前缀；Antigravity 专属工具用 `antigravity_` 前缀；只有未来或现有的共用／合并能力才使用 `adv_` 前缀。不得把 Codex 专属工具叫成泛用 `advisor_`。
+- 用户明确指定其他模型或档位时服从；目标不可用时降级到实际最高的可用档并报告实际模型。
+
+## 3. 有限工具
+
+| 工具 | 输入与行为 |
+| --- | --- |
+| `codex_consult` | `{ task_kind:"advice", prompt, request_id?, model?, reasoning_effort?, fresh? }`；创建/恢复 Codex 原生线程；`fresh:true` 在新线程启动后替换映射 |
+| `codex_continue` | `{ prompt, request_id? }`；同一 Codex 原生线程续聊 |
+| `codex_wait` | `{ invocation_id, timeout_ms? }`；有界等待 |
+| `codex_get` | 非阻塞读取本会话拥有的 invocation 结果 |
+| `codex_cancel` | 只取消本会话拥有的运行中 Codex 回合 |
+| `codex_interject` | `{ invocation_id, prompt, request_id? }`；仅当前 DSH 会话拥有且正在运行的 Codex 回合；通过官方 app-server `turn/steer` 注入活动 turn，随下一模型往返进入上下文；不是取消、不是下一轮 `codex_continue`，也不支持 Antigravity |
+| `codex_status` | 当前会话逻辑线程、状态与租约摘要 |
+| `codex_history` | 可见输出缓存尾部，不含隐藏推理 |
+| `codex_usage` | 官方事件 usage；不可得时明确 unavailable |
+| `antigravity_consult` | `{ prompt, task_kind?: "advice"|"writing", request_id? }`；运行并向右侧 Antigravity 视图流式输出，返回最终回答与官方 usage |
+| `codex_quota` | 无参数；先查询官方 Codex 账户余量、更新磁盘共享快照，再返回 `five_hour`／`weekly`（`remaining_percent`、`resets_at`）与 `plan`；缺失窗口 `remaining_percent:null` |
+| `antigravity_quota` | 无参数；先查询官方 Antigravity 余量、更新磁盘共享快照，再返回对应 `five_hour`／`weekly`、`plan`；当前 Plus 级只有周窗口时 5 小时为 `null` |
+| `adv_ip_check` | 无参数共用工具；每次强制检查当前公网出口，返回 `{ok,country,isUS,source,checked_at}`，不读取凭据、不携带用户数据 |
+| `adv_ensure_us_node` | 可选 `{rotate?:boolean}` 的共用启动前闸门；当前节点非美国或公网出口非 US 时先切到可用美国节点并回读复验；只有 `ok:true` 才允许启动 CLI；`rotate:true` 用于失败重试时切到另一美国节点 |
+
+- 参数只接受文本与有限枚举；禁止借插件输入 raw shell、argv、env、cwd 或控制字符。
+- **终端余量**：只显示当前 CLI 对应的官方账户余量，5 小时与周额度各一条进度条，填充宽度等于剩余百分比（越多越满）；5 小时不可用显示空条与 `—`。同一 DSH home 共享 `advisor-orchestrator/quota.json`；每轮结束由宿主和打开终端触发刷新，心跳把新快照送到全部实例。查询工具先实际刷新磁盘再返回值。
+- **每次调起外部 CLI 前必须先检查节点，先切美国再开 CLI**：Operator 在 `codex_consult`、`codex_continue`、`antigravity_consult` 或额度探测前先确认 `adv_ensure_us_node` 返回 `ok:true`；插件宿主也会在真正启动／继续 CLI 前自动跑同一闸门，因此即使遗漏提示也不会绕过。要求“Clash 选中节点明确为美国”且“公网出口自检 `isUS:true`”。非美国节点先切可用美国节点，回读选中值并复验出口 US；不允许在未通过时开 CLI。
+- **失败重试可换另一美国节点**：某次 CLI 尝试失败后，允许通过 `adv_ensure_us_node({rotate:true})` 从当前美国节点切到另一个可用美国节点，验证 `ok:true`／`switched:true` 后重新发起该轮。仅美国节点之间轮换；无其他美国候选或复验失败则停止并如实报告，不得降到非美国节点。
+- **会话许可开关**：Composer 中的 `Advisor CLI` 胶囊同时显示本会话是否允许使用 ADV：默认有边框＝允许，鼠标提示“允许当前会话使用ADV”；点击后边框消失＝禁用，再点恢复。许可按 DSH 会话原子写盘在 `advisor-orchestrator/session-policy.json`，默认允许。被禁用的会话调用 Codex／Antigravity Advisor 工具会被宿主锁定并返回 `ADV_DISABLED`，不要尝试绕过；请用户点击胶囊重新允许。共享的 `adv_*` 与 `codex_quota`／`antigravity_quota` 不属于 Advisor 会话工具锁。 “切换到…终端”按钮左侧的 IP 自检徽标可点击立即重检，与 `adv_ip_check` 共用判断：US 绿框绿字，非美国红框红字带国家码，失败红框提示；每15秒自动检测。
+- 同一 DSH 会话 Codex 同时只运行一轮；Antigravity 同时只运行一轮；跨会话 invocation 不可读写。
+
+## 4. 普通咨询提示词模板（首轮直接套用）
+
+Operator 完成用户需求初析后再咨询 Advisor；首轮使用下列**普通咨询模板**，不要套用卷二升格模板，也不要要求 Advisor 直接向用户写最终答复。按后端填入对应工具：Codex 用 `codex_consult`，Antigravity 通用咨询或写作按需用 `antigravity_consult`。
+
+```text
+【普通咨询｜非升格】
+请以 Advisor 身份为当前 Operator 提供独立研判；当前由我（Operator）负责理解用户需求、执行和最终交付，你只返回建议、证据要求或可执行方案。
+
+- 任务性质：<规划／诊断／架构评审／写作协作等>
+- 用户目标：<原文目标或准确转述>
+- 已确认事实与证据：<来源＋实际结果；未知另列>
+- 约束与权限边界：<用户授权、工作区、审批、预算、时间>
+- 当前方案或困难：<Operator 已查明的进展、失败点、候选方案>
+- 希望 Advisor 输出：<请给结论、理由、步骤、验证方式、残余风险与回退>
+```
+
+- **写作变体**：写作任务按需优先调用 Antigravity：`antigravity_consult({ task_kind:"writing", prompt })`。仍用上方结构，把“任务性质”写为写作／润色／风格优化，并在“希望输出”写明文体、受众、篇幅与必须保留的事实；Advisor 给写作稿或修改建议，最终由 Operator 整合交付。
+- 后续轮次可用同一结构标明“补充证据／继续评审”，或对 Codex 用 `codex_continue` 续同一线程。
+
+## 5. 多轮咨询与证据回传
+
+1. 提交问题与事实后，用 `codex_wait` 或读取结果等待可见回答；不把 accepted 当完成。
+2. Advisor 若要求补充证据，Operator 用自身 DSH 工具核验，再把真实结果回传给同一会话：Codex 用 `codex_continue`，Antigravity 再调 `antigravity_consult`。
+3. 对方案要求具体步骤、验证方式、残余风险和回退；对未验证推断要求标注。
+4. Advisor 自己用 Harness 工具产生的工件或结论需说明来源；Operator 必须独立核验后再用于正式交付。
+
+## 6. 专用终端与双历史
+
+- 右侧 Advisor 终端顶部在 Codex 专用终端与 Antigravity 专用终端之间切换；每个 DSH 会话绑定各自的历史、会话 ID 与日志。
+- 两侧历史独立；Operator 输入、Advisor 类型标签、正式回复、工具进度与用量可见。`思考` 只显示阶段，不展示隐藏思维链。
+- 无 Antigravity 会话时输出框显示「当前会话无对应 Antigravity 会话」；调用成功后显示真实历史。
+- 停止按钮常驻：对应后端运行中可用，空闲或不可用时沿用原红色淡化禁用；只取消当前会话活动回合。
+- 终端是插件自有只读显示界面，不是 Agent 普通终端；不能用 `terminal_*` 控制。
+
+## 7. 权限、隐私与错误
+
+- Codex CLI 的原生权限由外部 Codex Harness 自管，默认走官方 workspace-write；Antigravity 权限由 Antigravity Harness 管理，默认 request-review，不自动跳过审批。
+- 两者都不受 DSH 沙箱代管；插件不读/存凭据，不代理模型 API。Advisor 外部动作不构成 DSH 授权。
+- 保留真实状态：失败、取消、超时、空回答分开处理，不伪造成功。
+
+## 8. 写作路由补充
+
+- 写作按需优先 Gemini：`antigravity_consult({ task_kind:"writing", prompt })`；当前落到 `gemini-helium-xhigh`，是当前写作首选，不降到已非默认的旧 Medium 档。
+- 普通分析、代码、规划使用各自通用最优模型与最高档；写作任务需按实际任务判断，不把普通回答一律路由到 Helium。

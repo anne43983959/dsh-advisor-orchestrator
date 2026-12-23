@@ -1,0 +1,24 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { CodexOfficialAdapter } from '../lib/codex-adapter.js';
+
+const workspace = process.argv[2];
+if (!workspace) throw new Error('usage: node tests/live-workspace-write.mjs <isolated-workspace-directory>');
+fs.mkdirSync(workspace, { recursive: true });
+const adapter = new CodexOfficialAdapter({ cwd: workspace });
+const firstPath = path.join(workspace, 'first-turn-note.txt');
+const secondPath = path.join(workspace, 'second-turn-note.txt');
+for (const p of [firstPath, secondPath]) if (fs.existsSync(p)) throw new Error('refusing to overwrite existing test target: ' + p);
+const logEvent = (label) => (event) => { if (event.type === 'item.completed' && event.item && event.item.type !== 'reasoning') console.log(label + '_EVENT', JSON.stringify({ item_type: event.item.type, command: event.item.command, status: event.item.status, exit_code: event.item.exit_code, text: event.item.type === 'agent_message' ? String(event.item.text || '').slice(0, 500) : undefined, output: typeof event.item.aggregated_output === 'string' ? event.item.aggregated_output.slice(-700) : undefined })); };
+const first = await adapter.runTurn({ onEvent: logEvent('FIRST'), prompt: 'This is a workspace-write acceptance test for an external Advisor running under its own official Codex Harness. Use your native tools to create new file first-turn-note.txt in the current working directory containing exactly FIRST_TURN_OK. Touch no other file. After the file exists, reply exactly FIRST_TURN_OK. If native tools are blocked, reply WRITE_BLOCKED:<reason> and do not pretend.' });
+console.log('FIRST_RESULT', JSON.stringify({ thread_id: first.threadId, output: first.output, usage: first.usage }));
+const firstExists = fs.existsSync(firstPath);
+console.log('FIRST_NOTE', JSON.stringify({ exists: firstExists, content: firstExists ? fs.readFileSync(firstPath, 'utf8') : null }));
+if (!firstExists || fs.readFileSync(firstPath, 'utf8').trim() !== 'FIRST_TURN_OK') throw new Error('first-turn workspace write did not land');
+const second = await adapter.runTurn({ onEvent: logEvent('SECOND'), threadId: first.threadId, prompt: 'Now continue the same workspace-write acceptance check. Use your native tools to create new file second-turn-note.txt in the current working directory containing exactly SECOND_TURN_OK. Touch no other file. After the file exists, reply exactly SECOND_TURN_OK. If native tools are blocked, reply WRITE_BLOCKED:<reason> and do not pretend.' });
+console.log('SECOND_RESULT', JSON.stringify({ thread_id: second.threadId, output: second.output, usage: second.usage }));
+const secondExists = fs.existsSync(secondPath);
+console.log('SECOND_NOTE', JSON.stringify({ exists: secondExists, content: secondExists ? fs.readFileSync(secondPath, 'utf8') : null }));
+if (!secondExists || fs.readFileSync(secondPath, 'utf8').trim() !== 'SECOND_TURN_OK') throw new Error('resumed-turn workspace write did not land');
+if (second.threadId !== first.threadId) throw new Error('thread changed on resume');
+console.log('LIVE_WORKSPACE_WRITE_OK');

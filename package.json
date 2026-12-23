@@ -1,0 +1,62 @@
+{
+  "name": "dsh-advisor-orchestrator",
+  "version": "0.1.0-dev.27",
+  "private": true,
+  "type": "module",
+  "description": "DeepSeek Harness plugin for Codex and Antigravity Advisor tools, per-session terminal views, account quota bars, and network and session safety guards.",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "assets",
+    "cordis.patch.yml",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node tests/run-tests.mjs",
+    "check": "node --check lib/index.js && node --check lib/client.js && node --check lib/advisor-service.js && node --check lib/codex-adapter.js && node --check lib/codex-appserver-adapter.js && node --check lib/antigravity-adapter.js && node --check lib/skill.js && node --check lib/terminal-leases.js && node --check lib/contract.js && node --check lib/prompts.js && node --check lib/state-store.js && node --check lib/quota.js && node --check lib/ip-check.js && node --check lib/network-guard.js && node --check lib/harness-activity.js && node --check lib/session-policy.js && node --check tests/run-tests.mjs && node --check tests/mock-codex-appserver.mjs && node --check tests/mock-antigravity.mjs && node --check tests/mock-codex.mjs && node --check tests/live-codex-smoke.mjs && node --check tests/live-workspace-write.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "id": "dsh-advisor-orchestrator",
+    "name": "Advisor Orchestrator",
+    "engines": {
+      "dsh": ">=0.3.0-rc.4 <0.4.0-0"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    },
+    "compatibility": {
+      "runtime": ">=0.3.0-rc.4 <0.4.0"
+    }
+  },
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "codex",
+    "antigravity",
+    "advisor",
+    "orchestrator"
+  ],
+  "homepage": "https://github.com/anne43983959/dsh-advisor-orchestrator#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/anne43983959/dsh-advisor-orchestrator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/anne43983959/dsh-advisor-orchestrator/issues"
+  }
+}

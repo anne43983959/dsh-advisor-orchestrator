@@ -1,0 +1,246 @@
+# dsh-advisor-orchestrator
+
+DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、出口 IP／Clash 美国节点保护与会话级许可控制。
+
+> 当前版本：`0.1.0-dev.27`（Windows 优先的开发预览）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
+
+## 功能总览
+
+- **双后端 Advisor**：Codex 使用官方 app-server 持久 JSON-RPC 会话，保留原生线程并支持中途插话；Antigravity 使用官方 `agy` CLI 的 `stream-json` 通道，同一 DSH 会话自动续聊同一 Antigravity 会话。
+- **模型与写作路由**：`antigravity_consult` 默认 `advice` 使用当前高性能档 `gemini-4-hydrogen-xhigh`；`writing` 按需优先 `gemini-helium-xhigh`。Codex 可在首次咨询时选择 `model` 与 `reasoning_effort`，`fresh:true` 新建原生线程并替换该 DSH 会话的映射。具体型号以当前官方 CLI 可用列表为准。
+- **会话隔离**：每个 DSH 会话拥有独立的逻辑线程映射、运行中 invocation、可见输出缓存、终端租约与许可开关；工具不能读取或控制其他 DSH 会话的 Advisor。
+- **右侧只读 Advisor 终端**：原生右侧边栏标签，可切换 Codex／Antigravity 视图，显示双方可见交互历史、运行阶段、工具进度与最终回复；不输出隐藏推理，不冒充 OS PTY。
+- **持久账户余量**：Codex／Antigravity 各两条进度条（5 小时、周），填充宽度＝官方剩余百分比；余量快照原子写盘并由所有实例共享。
+- **出口自检与安全切点**：终端按钮栏提供可点击 IP 自检徽标；所有外部 Codex／Antigravity CLI 启动前自动检查 Clash 选中节点与公网出口，不是美国节点先切到可用美国节点，失败关闭。
+- **Composer `Advisor CLI` 胶囊**：显示全局是否存在活跃的 Codex／Antigravity app、CLI Harness 或 Advisor 回合；同时可点击切换当前 DSH 会话是否允许使用 ADV，状态持久化并锁定对应工具。
+
+## 环境要求
+
+| 组件 | 要求 |
+| --- | --- |
+| 操作系统 | 当前在 Windows 上实测；进程枚举与取消路径含 Windows 专属实现 |
+| DSH | `0.3.0-rc.4` 系列，manifest 声明 `>=0.3.0-rc.4 <0.4.0-0` |
+| Node.js | `>=22` |
+| Codex | 已安装并登录的官方 Codex CLI；默认从 `%LOCALAPPDATA%/OpenAI/Codex/bin/*/codex.exe` 查找，默认配置目录 `~/.codex` |
+| Antigravity | 官方 `agy.exe`（默认 `%LOCALAPPDATA%/agy/bin/agy.exe`）及可用的官方账号 |
+| 网络保护 | Windows 上运行中的 Clash Verge，控制器默认 `http://127.0.0.1:9097`，选择器默认 `🔰 选择节点`，其中至少有一个明确命名的美国节点 |
+
+CLI 的登录、计费、原生权限和账号配置由各自官方客户端管理；本插件不复制、也不读取其凭据文件。
+
+## 安装与启用
+
+本仓库是 DSH 本地插件源码（`private: true`，不发布到 npm）。克隆后，在目标 DSH profile 中通过对应 DSH 版本的插件安装流程以本地 `link:` 方式安装本目录，例如概念上：
+
+```text
+git clone https://github.com/anne43983959/dsh-advisor-orchestrator.git
+# 在目标 DSH profile 中把插件依赖指向该本地目录，例如：
+# "dsh-advisor-orchestrator": "link:<absolute-path-to-repository>"
+```
+
+具体追加依赖、安装与重载命令随 DSH 版本而变，请使用与你的 DSH 实例匹配的 `dsh plugin` 帮助或插件管理页。安装后，Host 半提供 Operator 工具与 HTTP 路由，客户端半在对话 Composer 和右侧边栏注册 UI。`cordis.patch.yml` 只声明插件 bundle，不内嵌个人配置。
+
+## Operator 工具（14 个）
+
+工具属于 DSH Operator；Advisor 输出仅作为外部建议，不等于用户授权，也不等于 DSH Operator 已执行。
+
+### Codex
+
+| 工具 | 参数 | 作用 |
+| --- | --- | --- |
+| `codex_consult` | `task_kind:'advice'`、`prompt` 必填；可选 `request_id`、`model`、`reasoning_effort`、`fresh` | 为当前 DSH 会话开始 Codex 咨询；无映射线程则新建，已有则沿同一原生线程继续。`fresh:true` 在新线程成功启动后替换该 DSH 会话的映射。返回 `invocation_id`。 |
+| `codex_continue` | `prompt` 必填；可选 `request_id` | 沿用当前 DSH 会话的 Codex 原生线程继续下一轮。等待本轮结束后再发下一轮时用它。 |
+| `codex_interject` | `invocation_id`、`prompt` 必填；可选 `request_id` | 通过官方 app-server `turn/steer` 把 Operator 文本注入当前运行中的 Codex 回合；仅支持当前 DSH 会话拥有的 Codex invocation。 |
+| `codex_wait` | `invocation_id` 必填；可选 `timeout_ms`（0..120000，默认 30000） | 有界等待当前会话拥有的 invocation 结束或超时。 |
+| `codex_get` | `invocation_id` | 非阻塞读取状态、最终可见回复与用量；跨会话返回 `INVOCATION_NOT_OWNED`。 |
+| `codex_cancel` | `invocation_id` | 取消当前 DSH 会话拥有的运行中 Codex 回合。 |
+| `codex_status` | 无 | 返回当前 DSH 会话的逻辑线程、状态、当前 invocation 与终端生命周期摘要。 |
+| `codex_history` | 可选 `max_chars`（256..64000） | 读取当前会话可见交互缓存尾部，不含隐藏推理。 |
+| `codex_usage` | 可选 `invocation_id` | 返回该 invocation 的官方可见事件用量，或明确不可用；不伪造费用。 |
+
+Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。默认传输为 `app-server`；可显式回退到一次性 `exec --json` / `exec resume`，该回退不支持 `codex_interject`，会返回 `INTERJECTION_UNSUPPORTED`。
+
+### Antigravity
+
+| 工具 | 参数 | 作用 |
+| --- | --- | --- |
+| `antigravity_consult` | `prompt` 必填；可选 `task_kind:'advice'\|'writing'`、`request_id` | 使用已安装官方 `agy` 在 `stream-json` print 模式完成一轮，增量写入专用终端并最终返回可见回复与官方 usage；同一 DSH 会话自动续聊同一 Antigravity 会话。该通道当前不支持中途插话。 |
+
+### 账户余量与网络共用工具
+
+| 工具 | 参数 | 作用 |
+| --- | --- | --- |
+| `codex_quota` | 无 | 先实际刷新官方 Codex 余量并写盘，再返回 Codex 的 5 小时／周剩余百分比、重置时间与 plan；缺失窗口为 `null`。不发送模型 prompt。 |
+| `antigravity_quota` | 无 | 先实际刷新官方 `agy usage --json` 余量并写盘，再返回 Antigravity 的对应窗口；当前部分档位只有周额度，5 小时为 `null`。 |
+| `adv_ip_check` | 无 | 每次强制检查当前公网出口国家，返回 `{ok,country,isUS,source,checked_at}`；仅国家代码为 `US` 时 `isUS:true`。只读，不切节点。 |
+| `adv_ensure_us_node` | 可选 `rotate:boolean` | 调起外部 CLI 前的强制闸门：验证 Clash 选中节点明确为美国且公网出口为 US；不满足则切到可用美国节点、回读并复验。`rotate:true` 用于失败重试时从当前美国节点切到另一个可用美国节点。失败关闭。 |
+
+所有工具严格验证有限参数：未知键、控制字符、非法枚举、越界 ID／数字或非文本 prompt 都会被拒绝。共享能力使用 `adv_` 前缀，后端专属能力分别使用 `codex_`、`antigravity_` 前缀。同一 DSH 会话同一时刻只允许一个运行中的 Advisor 回合；并发调用返回 `ADVISOR_BUSY`。
+
+## UI 行为
+
+### 右侧 Advisor 终端
+
+- 每个 DSH 会话的右侧边栏标签类型独立保存；标签使用 `keepMounted` 保持挂载，显式关闭／替换标签或卸载插件才释放该会话视图租约。
+- 顶部按钮在 Codex／Antigravity 两个只读视图间切换；停止按钮常驻，仅当前视图对应后端有运行中的 Advisor 回合时可用。空闲时保留按钮并淡化。
+- 状态栏显示运行状态、完整 Advisor 会话 ID、模型／用量与当前 CLI 的余量；标题已说明终端归属，不再重复 `视图=…` pill。
+- 交互历史按顺序区分 Operator 输入、Advisor 咨询／续聊／插话、思考阶段、工具调用进度、最终回复、取消与错误。`Codex·思考` 只显示阶段状态，永不显示隐藏推理正文。
+- 终端为定高 flex 滚动区；首次载入或重开定位底部，在底部时跟随新输出，上滚阅读时不抢位置并显示「回到底部 ↓」。
+
+### 余量进度条
+
+- 每条只显示当前终端视图对应的 CLI：Codex 视图显示 Codex，Antigravity 视图显示 Antigravity。
+- `5 小时`与`周`各一条进度条；填充宽度等于剩余百分比，余量越多越满。Antigravity 缺失的 5 小时窗口显示空条与 `—`，底层保持 `null`。
+- 快照全局共享：宿主在每轮 Advisor 结束触发刷新，打开终端页面在 running → 结束转换时也主动刷新，心跳把磁盘快照广播给所有实例。
+
+### 可点击 IP 自检徽标
+
+- 位于终端控制栏「切换到…终端」按钮**左侧**，与按钮同风格。点击后先显示检测中，再强制重新查询当前公网出口；每 15 秒也自动重检，宿主缓存 10 秒。
+
+| 状态 | 显示 |
+| --- | --- |
+| 美国出口 `US` | 绿框绿字「IP 自检 · 美国」 |
+| 非美国可用结果 | 红框红字「IP 自检 · 非美国 (国家码)」 |
+| 查询失败 | 红框红字「IP 自检 · 检测失败」，不误报为美国 |
+| 检测中 | 中性灰 |
+
+出口国家依次查询 `api.country.is`、`ipwho.is`、`ipinfo.io`，只发送无用户数据的 HTTPS GET；不读取或落盘公网 IP。
+
+### Composer `Advisor CLI` 胶囊
+
+胶囊动态注册到原生 `conversation.input.left` 列表槽，位于同槽的权限行小齿轮右侧。它同时表达两个独立维度：
+
+1. **全局活跃颜色**：`Codex`／`Antigravity` 桌面 app、CLI Harness 进程（含空闲持久进程）或任意 DSH 会话的活跃 Advisor 回合，只要任一存在即显示**浅蓝底纹＋浅蓝字**；全部不存在显示**灰底＋白字**。检测失败按活跃处理，不把未知状态误报成可安全切点。
+2. **当前会话许可边框**：默认允许本会话使用 ADV，显示与文字同色的 `1px` 实线边框；鼠标悬停气泡为「允许当前会话使用ADV」。点击后边框消失、`aria-pressed=false`，表示禁用当前会话；再次点击恢复。
+
+胶囊显式设置 `height:32px; border-radius:16px; corner-shape:round`，圆角直径 `32px`＝高度，两端为标准半圆；这避免继承原生按钮的 `superellipse(1.5)` 导致两端偏方。
+
+全局进程枚举只读 Windows `tasklist.exe /FO CSV /NH` 的 executable 镜像名，不读取命令行或窗口内容。识别的族包括 `codex.exe`（及 app/desktop/cli/ide/harness 命名变体）、`agy.exe`、`antigravity.exe`（及对应 CLI 变体）；明确排除 `codex-windows-sandbox-service`、`codex-code-mode-host`、`codex-command-runner`、helper、updater、DSH 自身及无关进程。插件内部的一次性额度查询子进程若镜像名匹配，也可能短暂点亮。
+
+许可状态写入 `session-policy.json`，按每个 DSH 会话独立保存，默认 `true`。禁用会话的宿主工具入口立即拒绝该会话的 10 个 Advisor 工具：`codex_consult`、`codex_continue`、`codex_wait`、`codex_get`、`codex_cancel`、`codex_interject`、`codex_status`、`codex_history`、`codex_usage`、`antigravity_consult`，错误码 `ADV_DISABLED`。共享 `adv_*`、`codex_quota`、`antigravity_quota` 及其他会话不受影响。禁用不会自动终止此前已运行的回合；可通过终端停止按钮或控制 API 取消。
+
+## 美国节点强制前置
+
+所有会启动外部 Codex／Antigravity CLI 的路径在 spawn 前自动调用同一个 `NetworkGuard.ensureUS`：Consult／Continue／Antigravity 回合，以及额度查询 CLI 探测。Operator 也可直接调用 `adv_ensure_us_node` 预检或重试轮换。
+
+```text
+当前 Clash 选中节点是否明确为美国节点？
+        否 ──▶ 从该选择器可用节点中选美国节点
+                 ──▶ 本地控制 API 切换 ──▶ 回读选中值
+是                              │
+│                               ▼
+└────────▶ 强制公网出口自检 isUS:true？
+                         是 ──▶ 允许启动 CLI
+                         否 ──▶ 尝试下一个美国节点；全失败则拒绝启动
+```
+
+- 验证同时要求**节点身份**与**实际出口**：只改节点名不够，必须强制 `IpCheckMonitor.check(true)` 返回 `isUS:true`。
+- 当前节点非美国，或看似美国但出口未确认时，切换到美国候选、轮询控制器回读、等待生效后复验；均失败返回 `ok:false`，宿主抛出 `NETWORK_GUARD_FAILED`，不 spawn CLI。
+- CLI 重试失败时允许调用 `adv_ensure_us_node({rotate:true})`：若当前已在已验证美国节点，则环形切到下一个可用美国节点并复验出口 US，返回 `rotated:true` 后由 Operator 重新发起失败的那轮尝试。没有其他美国候选或复验失败时停止，绝不降级到非美国节点。
+- 切换只调用 Clash Verge 本机控制 API，不写 Clash 配置、不需要 UAC。控制器 secret 仅从 Clash Verge 运行时配置读入进程内存并在请求中发送，不写盘、不入日志、不返回给调用方。
+- 控制器不可用、没有美国候选或出口查询失败均按失败关闭处理；若环境没有 Clash Verge，请勿启用依赖 CLI 调用的 Advisor 工作流。
+
+| 环境变量 | 默认值／用途 |
+| --- | --- |
+| `DSH_ADVISOR_CLASH_API` | `http://127.0.0.1:9097` |
+| `DSH_ADVISOR_CLASH_GROUP` | `🔰 选择节点` |
+| `DSH_ADVISOR_CLASH_DIR` | `%APPDATA%/io.github.clash-verge-rev.clash-verge-rev`，读取其中运行时 YAML 的 `secret` |
+| `DSH_ADVISOR_CLASH_SECRET` | 可选，直接提供控制器 API secret；优先于读取文件 |
+
+## 持久化与数据边界
+
+状态目录默认 `$DSH_HOME/advisor-orchestrator`；未设置 `DSH_HOME` 时为 `~/.dsh/advisor-orchestrator`。`createRuntime({stateDir})`／`apply(ctx,{stateDir})` 可覆盖，测试可使用临时目录或 `null`。
+
+| 文件 | 内容 | 写入方式 |
+| --- | --- | --- |
+| `sessions.json` | 每个 DSH 会话的逻辑线程映射、选定模型／思考档、绑定 cwd、首轮标记、可见 typed entries 与 transcript 缓存 | 临时文件＋rename 原子替换 |
+| `quota.json` | 最近一次两后端官方余量快照、获取时间、递增 revision | 原子写盘；重启可读 |
+| `session-policy.json` | 每个 DSH 会话的 `allowAdv` 布尔值及更新时间；缺省允许 | 读取最新磁盘、合并单会话后原子替换 |
+
+不保存：DSH 凭据、Codex／Antigravity 登录凭据、Clash secret、公网 IP、隐藏 reasoning 正文、活动租约或运行中的子进程状态。可见回复和工具输出会进入本地 `sessions.json`，请像保护普通会话记录一样保护状态目录。插件不使用遥测或第三方统计服务。
+
+## Host HTTP 路由
+
+全部注册在 DSH `connection.fetch` 原有认证／来源边界下，路径前缀 `/api/dsh-advisor-orchestrator`：
+
+| 方法与路径 | 用途 |
+| --- | --- |
+| `GET /control[?sessionId=…]` | 读取可见会话、终端与租约快照；不返回隐藏推理或凭据 |
+| `POST /control` | `{action:'acquire'|'heartbeat'|'release',sessionId,viewId}` 管理视图终端租约；或 `{action:'cancel-current',sessionId}` 取消当前回合 |
+| `GET /quota` | 读取持久余量快照，必要时触发刷新 |
+| `POST /quota {action:'refresh'}` | 请求刷新（客户端短时间去重） |
+| `GET /ip-check` | 读取当前公网出口国家检测（10 秒缓存） |
+| `POST /ip-check {action:'refresh'}` | 绕过缓存强制检测，供徽标点击 |
+| `GET /activity?sessionId=…` | 返回全局 app／CLI Harness／Advisor 活跃状态、计数细目及当前会话 `allowAdv`；无 `sessionId` 时不带会话许可 |
+| `GET /session-policy?sessionId=…` | 读取指定 DSH 会话的持久许可 |
+| `POST /session-policy {sessionId,allowAdv:boolean}` | 保存指定 DSH 会话许可；客户端胶囊点击使用 |
+
+这些是插件自有 UI 使用的本机同源接口，不是跨用户公共 API；没有额外多租户 ACL。
+
+## 代码结构
+
+| 文件 | 职责 |
+| --- | --- |
+| `lib/index.js` | Host 入口：14 个工具注册、参数校验后调度、工具锁、HTTP 路由、运行时组装 |
+| `lib/advisor-service.js` | 每 DSH 会话逻辑状态、typed journal、Codex／Antigravity 回合、租约、取消、可见缓存 |
+| `lib/codex-appserver-adapter.js` | 默认 Codex 官方 app-server JSON-RPC、原生线程、`turn/steer`、取消、事件翻译与隐藏推理隔离 |
+| `lib/codex-adapter.js` | 显式回退的官方 Codex `exec --json`／`exec resume` 适配器 |
+| `lib/antigravity-adapter.js` | 官方 Antigravity CLI `stream-json` 适配器；模型／写作路由与增量解析 |
+| `lib/contract.js` | 有限工具接口与入参验证 |
+| `lib/state-store.js` | 原子 JSON 会话存储 |
+| `lib/terminal-leases.js` | 显示终端视图租约状态机 |
+| `lib/quota.js` | 官方余量解析、查询、持久化快照、触发去重与 CLI 前置 |
+| `lib/ip-check.js` | 公网出口国家检测、来源回退与缓存 |
+| `lib/network-guard.js` | Clash Verge 控制器、节点识别、切换回读、出口复验、失败关闭与轮换 |
+| `lib/harness-activity.js` | Windows 进程镜像识别、全局活跃并集、失败关闭与状态缓存 |
+| `lib/session-policy.js` | 每 DSH 会话许可的原子磁盘存储 |
+| `lib/skill.js`／`assets/advisor-orchestrator-modes/` | 随包提供的 `advisor-orchestrator-modes` 技能与附件回退；home 已装同名技能时让位 |
+| `lib/client.js` | Composer `Advisor CLI` 胶囊、右侧 Advisor 终端组件、槽注册与内联 CSS |
+| `tests/` | Node 测试运行器、多组离线 mock 与 opt-in 真实集成脚本 |
+
+## 配置
+
+`apply(ctx, config)`／`createRuntime(config)` 及适配器配置（均为可选）：
+
+| 配置／环境变量 | 说明 |
+| --- | --- |
+| `codex.transport`／`DSH_ADVISOR_CODEX_TRANSPORT` | `app-server`（默认）或 `exec` |
+| `codex.codexExecutable`／`codex.command` | 官方 Codex CLI 路径或命令；默认在 Windows 用户本地安装的 bundled `codex.exe` 中查找 |
+| `codex.codexHome`／`DSH_ADVISOR_CODEX_HOME` | Codex 自己的配置目录，默认 `~/.codex`；插件不读取其中凭据 |
+| `codex.sandbox` | 请求 Codex Harness 使用的原生权限模式：`read-only`、`workspace-write`（默认）、`danger-full-access`；解释权归 Codex Harness |
+| `codex.model`／`DSH_ADVISOR_CODEX_MODEL`、`codex.reasoningEffort`／`DSH_ADVISOR_CODEX_EFFORT` | 默认模型与思考档；未指定模型时用官方 CLI 默认，适配器默认请求 `xhigh` |
+| `codex.cwd`、`codex.env`、`codex.baseArgs` | 可选工作目录、附加环境与附加参数；通常不需要，Advisor cwd 默认取调用 DSH 会话的真实工作区 |
+| `antigravity.command`、`antigravity.antigravityExecutable` | 官方 Antigravity CLI 路径；Windows 默认 `%LOCALAPPDATA%/agy/bin/agy.exe` |
+| `antigravity.model`／`DSH_ADVISOR_ANTIGRAVITY_MODEL` | 默认 `gemini-4-hydrogen-xhigh`（advice） |
+| `antigravity.writingModel`／`DSH_ADVISOR_ANTIGRAVITY_WRITING_MODEL` | 默认 `gemini-helium-xhigh`（writing） |
+| `antigravity.cwd`、`antigravity.env`、`antigravity.baseArgs` | 可选覆盖，通常保持默认 |
+| `leaseTtlMs` | 右侧终端视图租约 TTL，默认约 15 秒并由心跳续约 |
+| `maxTranscriptChars`、`maxSnapshotChars` | 可见历史缓存与界面快照上限 |
+| `stateDir`、`quotaStateFile`、`policyFile` | 状态、余量快照、会话策略落点覆盖，主要用于部署或测试 |
+
+仓库内 `cordis.patch.yml` 不包含账号、代理地址、控制器 secret 或机器绝对路径。
+
+## 验证
+
+```bash
+npm run check       # 所有 lib 与测试脚本的 Node 语法检查
+npm test            # Node 内置测试运行器，离线 mock；当前版本 33/33
+```
+
+离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、默认模型与显式模型／fresh 映射、Codex app-server JSON-RPC 与 `turn/steer`、隐藏 reasoning 隔离、typed journal 持久化与重载、终端租约全状态机、多会话隔离、运行中打开侧栏附着、真实经 mock 的取消、停止和续聊、余量解析／持久化／触发去重／CLI前置、IP 检测回退与缓存、Clash 非美国→美国切换与轮换失败关闭、全局 app／CLI 活跃分类与 Advisor 回合并集、策略磁盘持久化与工具锁、客户端槽顺序／颜色／边框／提示文案。
+
+`tests/live-*.mjs` 为 opt-in 真实 CLI 测试，会消耗真实账号额度并访问外部 Harness，不属于 `npm test`。运行前自行审查参数、隔离工作区以及 Clash 美国节点状态。
+
+## 已知限制
+
+- 版本仍是 `0.1.0-dev.27` 开发预览；工具契约、HTTP 响应字段、磁盘 schema 与 UI 细节可能继续调整，尚无稳定版兼容承诺。
+- Windows 为主要实测平台；进程活跃检测与进程树取消依赖 Windows 工具。其他系统未作为公开支持目标；在其他系统上进程检测按不确定处理（偏亮），Clash 美国节点前置仍会要求本机控制器可访问。
+- Clash 集成按 Clash Verge 默认运行时布局实现，组名与 API 位置可覆盖；控制器 secret 来源或控制 API 不同的其他 Clash 客户端尚未验证。
+- Antigravity 通道是每轮官方 `agy --print` 的一次性进程，当前无中途 steer；超时或取消会终止本插件拥有的子进程。
+- Codex app-server 的普通最终文本在 `item/completed` 时落为正式回复，不是逐 token 打字机；工具开始／完成和可见输出会及时进入只读终端。
+- 本插件是单用户本地集成，不提供多用户路由 ACL、远程租约协调或长期海量 transcript 压缩策略。
+- 模型可用性与额度属于官方账号与外部 CLI；插件按官方返回值显示，缺失为 `null`，查询失败为不可用，不估算、不伪造。
+
+## 许可
+
+MIT。详见 [LICENSE](LICENSE)。
