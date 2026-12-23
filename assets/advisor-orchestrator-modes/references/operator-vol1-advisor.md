@@ -46,7 +46,7 @@
 | `codex_get` | 非阻塞读取本会话拥有的 invocation 结果 |
 | `codex_cancel` | 只取消本会话拥有的运行中 Codex 回合 |
 | `codex_interject` | `{ invocation_id, prompt, request_id? }`；仅当前 DSH 会话拥有且正在运行的 Codex 回合；通过官方 app-server `turn/steer` 注入活动 turn，随下一模型往返进入上下文；不是取消、不是下一轮 `codex_continue`，也不支持 Antigravity |
-| `codex_status` | 当前会话逻辑线程、状态与租约摘要 |
+| `codex_status` | 当前会话逻辑线程与运行状态摘要；仅供诊断，不控制 CLI 生命周期 |
 | `codex_history` | 可见输出缓存尾部，不含隐藏推理 |
 | `codex_usage` | 官方事件 usage；不可得时明确 unavailable |
 | `antigravity_consult` | `{ prompt, task_kind?: "advice"|"writing", request_id? }`；运行并向右侧 Antigravity 视图流式输出，返回最终回答与官方 usage |
@@ -56,10 +56,10 @@
 | `adv_ensure_us_node` | 可选 `{rotate?:boolean}` 的共用启动前闸门；当前节点非美国或公网出口非 US 时先切到可用美国节点并回读复验；只有 `ok:true` 才允许启动 CLI；`rotate:true` 用于失败重试时切到另一美国节点 |
 
 - 参数只接受文本与有限枚举；禁止借插件输入 raw shell、argv、env、cwd 或控制字符。
-- **终端余量**：只显示当前 CLI 对应的官方账户余量，5 小时与周额度各一条进度条，填充宽度等于剩余百分比（越多越满）；5 小时不可用显示空条与 `—`。同一 DSH home 共享 `advisor-orchestrator/quota.json`；每轮结束由宿主和打开终端触发刷新，心跳把新快照送到全部实例。查询工具先实际刷新磁盘再返回值。
+- **终端余量**：只显示当前 CLI 对应的官方账户余量，5 小时与周额度各一条进度条，填充宽度等于剩余百分比（越多越满）；5 小时不可用显示空条与 `—`。同一 DSH home 共享 `advisor-orchestrator/quota.json`；每轮结束由宿主主动刷新并写入共享快照；只读侧边栏只显示缓存，不触发额度 CLI，也不发送心跳。查询工具先实际刷新磁盘再返回值。
 - **每次调起外部 CLI 前必须先检查节点，先切美国再开 CLI**：Operator 在 `codex_consult`、`codex_continue`、`antigravity_consult` 或额度探测前先确认 `adv_ensure_us_node` 返回 `ok:true`；插件宿主也会在真正启动／继续 CLI 前自动跑同一闸门，因此即使遗漏提示也不会绕过。要求“Clash 选中节点明确为美国”且“公网出口自检 `isUS:true`”。非美国节点先切可用美国节点，回读选中值并复验出口 US；不允许在未通过时开 CLI。
 - **失败重试可换另一美国节点**：某次 CLI 尝试失败后，允许通过 `adv_ensure_us_node({rotate:true})` 从当前美国节点切到另一个可用美国节点，验证 `ok:true`／`switched:true` 后重新发起该轮。仅美国节点之间轮换；无其他美国候选或复验失败则停止并如实报告，不得降到非美国节点。
-- **会话许可开关**：Composer 中的 `Advisor CLI` 胶囊同时显示本会话是否允许使用 ADV：默认有边框＝允许，鼠标提示“允许当前会话使用ADV”；点击后边框消失＝禁用，再点恢复。许可按 DSH 会话原子写盘在 `advisor-orchestrator/session-policy.json`，默认允许。被禁用的会话调用 Codex／Antigravity Advisor 工具会被宿主锁定并返回 `ADV_DISABLED`，不要尝试绕过；请用户点击胶囊重新允许。共享的 `adv_*` 与 `codex_quota`／`antigravity_quota` 不属于 Advisor 会话工具锁。 “切换到…终端”按钮左侧的 IP 自检徽标可点击立即重检，与 `adv_ip_check` 共用判断：US 绿框绿字，非美国红框红字带国家码，失败红框提示；每15秒自动检测。
+- **会话许可开关**：Composer 中的 `Advisor CLI` 胶囊同时显示本会话是否允许使用 ADV：默认有边框＝允许，鼠标提示“允许当前会话使用ADV”；点击后边框消失＝禁用，再点恢复。许可按 DSH 会话原子写盘在 `advisor-orchestrator/session-policy.json`，默认允许。被禁用的会话调用 Codex／Antigravity Advisor 工具会被宿主锁定并返回 `ADV_DISABLED`，不要尝试绕过；请用户点击胶囊重新允许。共享的 `adv_*` 与 `codex_quota`／`antigravity_quota` 不属于 Advisor 会话工具锁。 “切换到…终端”按钮左侧的 IP 自检徽标可点击立即重检，与 `adv_ip_check` 共用出口判断，并额外区分 CLI 启动态：US 且有已启动的 CLI 活动＝绿框绿字；US 合规但确认 CLI 未启动＝蓝框蓝字；非美国＝红框红字带国家码；失败＝红框提示；检测中＝灰。仅桌面 app 活跃不算 CLI 已启动；CLI 活跃检测失败时不冒称未启动。每15秒自动检测。
 - 同一 DSH 会话 Codex 同时只运行一轮；Antigravity 同时只运行一轮；跨会话 invocation 不可读写。
 
 ## 4. 普通咨询提示词模板（首轮直接套用）
@@ -90,6 +90,8 @@ Operator 完成用户需求初析后再咨询 Advisor；首轮使用下列**普�
 
 ## 6. 专用终端与双历史
 
+- **纯显示、与 CLI 生命周期解耦**：右侧 Advisor 终端只是本地会话日志的显示 UI。打开、关闭、切换标签、页面定时轮询或浏览器卸载不会启动、保留或终止 Advisor CLI；页面不发送租约、心跳或额度刷新请求。CLI 生命周期由宿主工具回合与外部 Harness 独立管理。流式输入输出在运行期间增量写盘，页面按本地持久日志重建，允许轮询与落盘延迟；重开页面可回放已完成回合与已落盘的运行中输出。
+- **仅显示运行态**：界面只显示 CLI 空闲／运行中与回合状态，不再有临时运行、持久运行、租约数或回收等与页面绑定的状态。`停止本轮`是用户显式取消当前回合的控制，不是页面生命周期钩子；不点击它时关闭页面不影响回合继续运行。
 - 右侧 Advisor 终端顶部在 Codex 专用终端与 Antigravity 专用终端之间切换；每个 DSH 会话绑定各自的历史、会话 ID 与日志。
 - 两侧历史独立；Operator 输入、Advisor 类型标签、正式回复、工具进度与用量可见。`思考` 只显示阶段，不展示隐藏思维链。
 - 无 Antigravity 会话时输出框显示「当前会话无对应 Antigravity 会话」；调用成功后显示真实历史。

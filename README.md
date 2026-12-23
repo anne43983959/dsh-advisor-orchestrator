@@ -2,15 +2,15 @@
 
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、出口 IP／Clash 美国节点保护与会话级许可控制。
 
-> 当前版本：`0.1.0-dev.28`（Windows 优先的开发预览）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前版本：`0.1.0-dev.29`（Windows 优先的开发预览）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
 ## 功能总览
 
 - **双后端 Advisor**：Codex 使用官方 app-server 持久 JSON-RPC 会话，保留原生线程并支持中途插话；Antigravity 使用官方 `agy` CLI 的 `stream-json` 通道，同一 DSH 会话自动续聊同一 Antigravity 会话。
 - **模型与写作路由**：`antigravity_consult` 默认 `advice` 使用当前高性能档 `gemini-4-hydrogen-xhigh`；`writing` 按需优先 `gemini-helium-xhigh`。Codex 可在首次咨询时选择 `model` 与 `reasoning_effort`，`fresh:true` 新建原生线程并替换该 DSH 会话的映射。具体型号以当前官方 CLI 可用列表为准。
-- **会话隔离**：每个 DSH 会话拥有独立的逻辑线程映射、运行中 invocation、可见输出缓存、终端租约与许可开关；工具不能读取或控制其他 DSH 会话的 Advisor。
-- **右侧只读 Advisor 终端**：原生右侧边栏标签，可切换 Codex／Antigravity 视图，显示双方可见交互历史、运行阶段、工具进度与最终回复；不输出隐藏推理，不冒充 OS PTY。
+- **会话隔离**：每个 DSH 会话拥有独立的逻辑线程映射、运行中 invocation、可见输出缓存、本地持久日志与许可开关；工具不能读取或控制其他 DSH 会话的 Advisor。
+- **右侧只读 Advisor 终端**：原生右侧边栏标签，只作为本地会话日志的显示 UI，与 CLI 生命周期解耦；可切换 Codex／Antigravity 视图，从增量落盘的本地会话记录重建可见交互历史、运行阶段、工具进度与最终回复，允许轮询与落盘延迟；不输出隐藏推理，不冒充 OS PTY。
 - **持久账户余量**：Codex／Antigravity 各两条进度条（5 小时、周），填充宽度＝官方剩余百分比；余量快照原子写盘并由所有实例共享。
 - **出口自检与安全切点**：终端按钮栏提供可点击 IP 自检徽标；所有外部 Codex／Antigravity CLI 启动前自动检查 Clash 选中节点与公网出口，不是美国节点先切到可用美国节点，失败关闭。
 - **Composer `Advisor CLI` 胶囊**：显示全局是否存在活跃的 Codex／Antigravity app、CLI Harness 或 Advisor 回合；同时可点击切换当前 DSH 会话是否允许使用 ADV，状态持久化并锁定对应工具。
@@ -81,9 +81,10 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 ### 右侧 Advisor 终端
 
-- 每个 DSH 会话的右侧边栏标签类型独立保存；标签使用 `keepMounted` 保持挂载，显式关闭／替换标签或卸载插件才释放该会话视图租约。
+- **纯显示、无生命周期所有权**：右侧边栏标签仅轮询只读的 `/display` 接口从本地持久会话日志重建画面。打开、关闭、切换标签、浏览器卸载或页面定时器不会启动、保留、续期或终止任何 Advisor CLI；页面不发送租约、心跳或额度刷新请求。
 - 顶部按钮在 Codex／Antigravity 两个只读视图间切换；停止按钮常驻，仅当前视图对应后端有运行中的 Advisor 回合时可用。空闲时保留按钮并淡化。
-- 状态栏显示运行状态、完整 Advisor 会话 ID、模型／用量与当前 CLI 的余量；标题已说明终端归属，不再重复 `视图=…` pill。
+- CLI 的启动、空闲保留与终止完全由宿主工具回合和外部 Harness 决定，不随页面状态变化。运行期间可见事件按约 `120ms` 节流增量写入本地日志；页面每 `600ms` 读取已落盘记录，因此允许延迟，重开页面可回放已完成回合与已落盘的运行中输出。
+- 状态栏只显示 CLI 空闲／运行中、完整 Advisor 会话 ID、回合状态与模型；不再显示临时运行、持久运行、租约数或回收状态。`停止本轮` 是用户显式取消当前回合的控制，不是页面生命周期钩子。
 - 交互历史按顺序区分 Operator 输入、Advisor 咨询／续聊／插话、思考阶段、工具调用进度、最终回复、取消与错误。`Codex·思考` 只显示阶段状态，永不显示隐藏推理正文。
 - 终端为定高 flex 滚动区；首次载入或重开定位底部，在底部时跟随新输出，上滚阅读时不抢位置并显示「回到底部 ↓」。
 
@@ -91,7 +92,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 - 每条只显示当前终端视图对应的 CLI：Codex 视图显示 Codex，Antigravity 视图显示 Antigravity。
 - `5 小时`与`周`各一条进度条；填充宽度等于剩余百分比，余量越多越满。Antigravity 缺失的 5 小时窗口显示空条与 `—`，底层保持 `null`。
-- 快照全局共享：宿主在每轮 Advisor 结束触发刷新，打开终端页面在 running → 结束转换时也主动刷新，心跳把磁盘快照广播给所有实例。
+- 快照全局共享：宿主在每轮 Advisor 结束主动刷新并原子写盘，各实例读取同一共享缓存；侧边栏页面只读缓存，不触发额度 CLI，也不发送心跳。
 
 ### 可点击 IP 自检徽标
 
@@ -99,12 +100,13 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 | 状态 | 显示 |
 | --- | --- |
-| 美国出口 `US` | 绿框绿字「IP 自检 · 美国」 |
+| 美国出口 `US` 且检测到已启动的 CLI 活动 | 绿框绿字「IP 自检 · 美国」 |
+| 美国出口 `US`、网络合规但确认 CLI 未启动 | **蓝框蓝字**「IP 自检 · 合规 · CLI 未启动」 |
 | 非美国可用结果 | 红框红字「IP 自检 · 非美国 (国家码)」 |
 | 查询失败 | 红框红字「IP 自检 · 检测失败」，不误报为美国 |
 | 检测中 | 中性灰 |
 
-出口国家依次查询 `api.country.is`、`ipwho.is`、`ipinfo.io`，只发送无用户数据的 HTTPS GET；不读取或落盘公网 IP。
+出口国家依次查询 `api.country.is`、`ipwho.is`、`ipinfo.io`，只发送无用户数据的 HTTPS GET；不读取或落盘公网 IP。颜色综合出口国家与 CLI 启动态：只有 US 且确认无已启动 CLI 才显示蓝色；仅桌面 app 活跃不算 CLI 已启动；进程检测失败时不冒称未启动，按保守的绿色显示并在提示中说明。
 
 ### Composer `Advisor CLI` 胶囊
 
@@ -161,11 +163,11 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 | 文件 | 内容 | 写入方式 |
 | --- | --- | --- |
-| `sessions.json` | 每个 DSH 会话的逻辑线程映射、选定模型／思考档、绑定 cwd、首轮标记、可见 typed entries 与 transcript 缓存 | 临时文件＋rename 原子替换 |
+| `sessions.json` | 每个 DSH 会话的逻辑线程映射、选定模型／思考档、绑定 cwd、首轮标记、可见 typed entries、transcript 与运行中显示状态（流式运行期间节流增量落盘） | 临时文件＋rename 原子替换 |
 | `quota.json` | 最近一次两后端官方余量快照、获取时间、递增 revision | 原子写盘；重启可读 |
 | `session-policy.json` | 每个 DSH 会话的 `allowAdv` 布尔值及更新时间；缺省允许 | 读取最新磁盘、合并单会话后原子替换 |
 
-不保存：DSH 凭据、Codex／Antigravity 登录凭据、Clash secret、公网 IP、隐藏 reasoning 正文、活动租约或运行中的子进程状态。可见回复和工具输出会进入本地 `sessions.json`，请像保护普通会话记录一样保护状态目录。插件不使用遥测或第三方统计服务。
+不保存：DSH 凭据、Codex／Antigravity 登录凭据、Clash secret、公网 IP、隐藏 reasoning 正文，也不持久化旧兼容视图租约或可恢复的子进程句柄；单机显示的运行中标记由宿主按节流日志写入，重启时自动归零。可见回复和工具输出会进入本地 `sessions.json`，请像保护普通会话记录一样保护状态目录。插件不使用遥测或第三方统计服务。
 
 ## Host HTTP 路由
 
@@ -173,11 +175,12 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 | 方法与路径 | 用途 |
 | --- | --- |
-| `GET /control[?sessionId=…]` | 读取可见会话、终端与租约快照；不返回隐藏推理或凭据 |
-| `POST /control` | `{action:'acquire'|'heartbeat'|'release',sessionId,viewId}` 管理视图终端租约；或 `{action:'cancel-current',sessionId}` 取消当前回合 |
-| `GET /quota` | 读取持久余量快照，必要时触发刷新 |
-| `POST /quota {action:'refresh'}` | 请求刷新（客户端短时间去重） |
-| `GET /ip-check` | 读取当前公网出口国家检测（10 秒缓存） |
+| `GET /display[?sessionId=…]` | **侧边栏唯一数据源**：只读本地持久会话日志重建显示快照并附带缓存余量；不接触 CLI 句柄、租约、实时 invocation 或刷新任务 |
+| `GET /control[?sessionId=…]` | 兼容诊断接口：返回宿主内存状态与旧视图租约摘要；不返回隐藏推理或凭据，侧边栏不使用 |
+| `POST /control` | `{action:'cancel-current',sessionId}` 是侧边栏唯一显式控制（停止本轮）；旧 `acquire`/`heartbeat`/`release` 仅为兼容保留，不再由客户端调用，也不控制 CLI 生命周期 |
+| `GET /quota` | 只读缓存／持久余量快照，绝不因页面轮询启动 CLI；无快照时返回 unavailable |
+| `POST /quota {action:'refresh'}` | 显式手动刷新入口，会触发受美国节点保护的额度 CLI；侧边栏轮询不使用 |
+| `GET /ip-check` | 读取当前公网出口国家检测（10 秒缓存），并附带动态 `cli_state`／`cli_running` 启动态 |
 | `POST /ip-check {action:'refresh'}` | 绕过缓存强制检测，供徽标点击 |
 | `GET /activity?sessionId=…` | 返回全局 app／CLI Harness／Advisor 活跃状态、计数细目及当前会话 `allowAdv`；无 `sessionId` 时不带会话许可 |
 | `GET /session-policy?sessionId=…` | 读取指定 DSH 会话的持久许可 |
@@ -190,13 +193,13 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 | 文件 | 职责 |
 | --- | --- |
 | `lib/index.js` | Host 入口：14 个工具注册、参数校验后调度、工具锁、HTTP 路由、运行时组装 |
-| `lib/advisor-service.js` | 每 DSH 会话逻辑状态、typed journal、Codex／Antigravity 回合、租约、取消、可见缓存 |
+| `lib/advisor-service.js` | 每 DSH 会话逻辑状态、typed journal、增量落盘与磁盘显示投影、Codex／Antigravity 回合、取消；CLI 生命周期不依赖侧边栏 |
 | `lib/codex-appserver-adapter.js` | 默认 Codex 官方 app-server JSON-RPC、原生线程、`turn/steer`、取消、事件翻译与隐藏推理隔离 |
 | `lib/codex-adapter.js` | 显式回退的官方 Codex `exec --json`／`exec resume` 适配器 |
 | `lib/antigravity-adapter.js` | 官方 Antigravity CLI `stream-json` 适配器；模型／写作路由与增量解析 |
 | `lib/contract.js` | 有限工具接口与入参验证 |
 | `lib/state-store.js` | 原子 JSON 会话存储 |
-| `lib/terminal-leases.js` | 显示终端视图租约状态机 |
+| `lib/terminal-leases.js` | 旧版 `/control` 视图租约状态机，仅为兼容保留；侧边栏、显示接口与 CLI 生命周期均不使用 |
 | `lib/quota.js` | 官方余量解析、查询、持久化快照、触发去重与 CLI 前置 |
 | `lib/ip-check.js` | 公网出口国家检测、来源回退与缓存 |
 | `lib/network-guard.js` | Clash Verge 控制器、节点识别、切换回读、出口复验、失败关闭与轮换 |
@@ -222,7 +225,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 | `antigravity.model`／`DSH_ADVISOR_ANTIGRAVITY_MODEL` | 默认 `gemini-4-hydrogen-xhigh`（advice） |
 | `antigravity.writingModel`／`DSH_ADVISOR_ANTIGRAVITY_WRITING_MODEL` | 默认 `gemini-helium-xhigh`（writing） |
 | `antigravity.cwd`、`antigravity.env`、`antigravity.baseArgs` | 可选覆盖，通常保持默认 |
-| `leaseTtlMs` | 右侧终端视图租约 TTL，默认约 15 秒并由心跳续约 |
+| `leaseTtlMs` | 旧版 `/control` 兼容租约 TTL；新版侧边栏不发送租约或心跳，此配置不参与 CLI 生命周期 |
 | `maxTranscriptChars`、`maxSnapshotChars` | 可见历史缓存与界面快照上限 |
 | `stateDir`、`quotaStateFile`、`policyFile` | 状态、余量快照、会话策略落点覆盖，主要用于部署或测试 |
 
@@ -235,7 +238,7 @@ npm run check       # 所有 lib 与测试脚本的 Node 语法检查
 npm test            # Node 内置测试运行器，离线 mock；当前版本 33/33
 ```
 
-离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、默认模型与显式模型／fresh 映射、Codex app-server JSON-RPC 与 `turn/steer`、隐藏 reasoning 隔离、typed journal 持久化与重载、终端租约全状态机、多会话隔离、运行中打开侧栏附着、真实经 mock 的取消、停止和续聊、余量解析／持久化／触发去重／CLI前置、IP 检测回退与缓存、Clash 非美国→美国切换与轮换失败关闭、全局 app／CLI 活跃分类与 Advisor 回合并集、策略磁盘持久化与工具锁、客户端槽顺序／颜色／边框／提示文案。
+离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、默认模型与显式模型／fresh 映射、Codex app-server JSON-RPC 与 `turn/steer`、隐藏 reasoning 隔离、typed journal 持久化与重载、流式运行期间 Codex／Antigravity 节点增量写入本地日志、仅凭磁盘快照重建显示且不触碰租约或额度刷新、旧租约兼容状态机、多会话隔离、真实经 mock 的取消、停止和续聊、余量解析／持久化／触发去重／CLI前置、IP 检测回退与缓存、Clash 非美国→美国切换与轮换失败关闭、全局 app／CLI 活跃分类与 Advisor 回合并集、策略磁盘持久化与工具锁、客户端槽顺序／颜色／边框／提示文案。
 
 `tests/live-*.mjs` 为 opt-in 真实 CLI 测试，会消耗真实账号额度并访问外部 Harness，不属于 `npm test`。运行前自行审查参数、隔离工作区以及 Clash 美国节点状态。
 
@@ -246,7 +249,7 @@ npm test            # Node 内置测试运行器，离线 mock；当前版本 33
 - Clash 集成按 Clash Verge 默认运行时布局实现，组名与 API 位置可覆盖；控制器 secret 来源或控制 API 不同的其他 Clash 客户端尚未验证。
 - Antigravity 通道是每轮官方 `agy --print` 的一次性进程，当前无中途 steer；超时或取消会终止本插件拥有的子进程。
 - Codex app-server 的普通最终文本在 `item/completed` 时落为正式回复，不是逐 token 打字机；工具开始／完成和可见输出会及时进入只读终端。
-- 本插件是单用户本地集成，不提供多用户路由 ACL、远程租约协调或长期海量 transcript 压缩策略。
+- 本插件是单用户本地集成，不提供多用户路由 ACL、远程生命周期协调或长期海量 transcript 压缩策略。侧边栏回放允许延迟，不保证逐 token 实时显示；显示状态来自最后一次节流落盘。
 - 模型可用性与额度属于官方账号与外部 CLI；插件按官方返回值显示，缺失为 `null`，查询失败为不可用，不估算、不伪造。
 
 ## 许可
