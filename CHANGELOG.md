@@ -2,7 +2,87 @@
 
 本项目遵循语义化版本意图；当前处于 `0.1.0-dev.N` 开发预览序列。以下为面向公开发布的变更摘要。
 
+## 0.1.0-dev.31 — 主回合槽位、OPE 待命闸门与优雅退出协作（合并前候选）
+
+- 主回合生命周期：每 DSH 会话每 provider 唯一槽位，轮内复用同一进程；`turn/end` 后空闲立即回收、忙碌等 idle 或超时强回收；abort/error 先传播取消再回收；回收失败保留 FAILED 并阻断新代。新增并发去重、忙碌引用计数、创建期 turn/end tombstone、漏接 turn/start 时拒绝池化启动、更晚权威 turn/end 自愈；修复 Antigravity / Codex exec 无实际取消回收、Windows signalCode 已退出误判与超时原因区分。
+- OPE 收尾闸门：新增升格义务台账与事件驱动 `agent/turn-stopping` 钩子。跟踪 Advisor 运行/最终回复/失败取消，成功回复须由主界面 assistant 输出规范化包含才清除；原生 jobs 与子代理活动作为义务；等待可被用户 steering/abort 唤醒，不轮询、不把空闲复用槽当阻塞、卸载释放 waiter。升格识别基于卷二模板前缀，另提供 promote/demote API。
+- 退出协作：新增进程内 exit-control，冻结 Advisor 工具准入与自动额度刷新，暴露自有活跃槽位 PID，提供 await 完成的优雅回收；由当前生效的优雅退出协调器统一清点与回读。
+- 验证边界：隔离副本原回归 39/39、新增槽位/OPE/硬化 19/19；真实 mock app-server 同轮同 PID、下轮新 PID 恢复线程；真实 mock Antigravity 子进程 abort/reap；独立沙箱 DSH 实例加载两插件并真 HTTP prepare/cancel/confirm/appExit(0)；真实自管 mock CLI 根+子进程经 OS 表回读消失；桌面 Codex app 是用户入口，不归退出流程管理，不进入清单也不报告。未在生产热载或公开推送。
+
+## 0.1.0-dev.30 — 第三方 Dubias 模型指纹建议通道
+
+- 新增第 15 个工具 `adv_model_fingerprint`：先过美国节点前置，再以官方 Dubias `lmfpd --codex-cli --json` 采样；默认低成本 `gpt-5.6-luna`／low／单样本／单轮／0 重试。
+- 返回清洗后的官方得分／排名／样本诊断，不返回原始挑战或模型输出；无有效计分返回 `FINGERPRINT_UNSCORED`，不当作降智证据。正式技能入口与 Operator 卷一已同步‘第三方旁证’使用边界。
+- 真实 gpt-5.6-luna 单样本测试：官方通道成功输出 `fpd-detection-v1` 报告，但该样本只给出 5 个数字、expected 332，`scored_rounds=0`，因此未获得有效排名；不将其解释为降智。模拟有效/无效报告与网络闸门仅离线验证。
+
+- 临时生命周期止血（不是完整主回合方案）：默认 Codex app-server 每完成一次 `runTurn` 在 `finally` 中等待该轮进程树回收，下一次 consult／continue 重新 spawn 并恢复原生线程；不再跨调用永久保活。独立 Agent 注册表、主回合末尾延迟清理、OPE 收尾闸门尚未实现。
+
+- CLI 解析改为动态跟随官方桌面 app：每次 spawn 重新扫描 `%ProgramFiles%\WindowsApps\OpenAI.Codex_*\app\resources\codex.exe` 并选择最高已安装版本；移除旧 LocalAppData 静态 clone 与 npm shim 回退。Codex app-server、exec 回退、额度探测与指纹采样统一使用该解析器；找不到时明确失败。真实热载调用 `gpt-6.3-astra` 成功返回 `APP_CLI_OK`（total_tokens 23779）。正式模型 ID 为 `gpt-6.3-astra`，口语 `6.3a`/`gpt-6.3a` 不是有效 ID。
+
 ## 0.1.0-dev.29 — 侧边栏纯显示回放与 IP 蓝色合规待机态
+
+- 侧边栏生命周期与 Advisor CLI 完全解耦：客户端不再 acquire/heartbeat/release 租约、不发送关闭时 beacon、不在 running→结束触发额度刷新；仅每 600ms GET 只读 `/display` 并显示缓存余量。
+- `AdvisorService` 引入约 120ms 节流的本地会话日志增量写盘；Codex 流式可见阶段／工具事件以及 Antigravity 的文本增量在运行期间即可落盘。新增 `displaySnapshot`／`GET /display` 只从磁盘重建状态、entries 与 transcript，不接触 CLI 句柄、实时 invocation 或租约；重开页面允许延迟并可回放。
+- 状态栏只显示 CLI 运行中／空闲及回合状态，移除租约数、临时运行、持久运行、回收等页面绑定状态。`停止本轮`仍为用户显式取消动作，不是生命周期钩子。旧 `/control` 租约协议仅兼容保留，不影响 CLI。
+- `GET /quota` 改为只读缓存，不再因页面轮询触发额度 CLI；宿主回合结束刷新与 Operator 额度工具主动刷新不变。
+- IP 自检徽标新增蓝框蓝字「IP 自检 · 合规 · CLI 未启动」：公网出口 US 且确认没有已启动的 Codex／Antigravity CLI（已实测的 Antigravity 桌面壳不计为 CLI，Codex 以 codex.exe Harness 进程计）；US 且有 CLI 活动维持绿框绿字，非美国／失败红，检测中灰。CLI 活跃检测失败不冒称未启动。`/ip-check` 增加 `cli_state`、`cli_running`、`cli_processes` 元数据。
+- 正式技能入口与 Operator 卷一同步新显示语义及 IP 四种颜色；测试增至 36 项。
+
+## 0.1.0-dev.28 — OPE 对 ADV 降智的警觉
+
+- 正式技能入口新增 OPE 对 ADV 降智的警觉规则，并在 Operator 卷一（普通咨询）与卷二（升格模式）同步操作细则。
+- 要求区分明显降智特征与一般失误／任务困难／传输故障；出现明显特征时暂停继续调用或转发给该 ADV，不将可疑输出作为可靠结论；不静默改换后端。
+- 要求如实向用户汇报具体观察、判断依据与不确定性、影响范围、暂停动作、仍有效进展与剩余任务；这是 OPE 的质量判断，不冒充程序自动检测。
+- 技能随包资产与 home 正式副本逐文件哈希一致；本次官方投放脚本在目录替换阶段报 Windows `EPERM`（exit 4，回滚有效），随后按受控逐文件原子替换完成并留档，不伪记官方成功。
+
+## 0.1.0-dev.27 — 标准半圆胶囊
+
+- 发现 DSH 原生按钮继承 `corner-shape:superellipse(1.5)`，使 `border-radius:16px` 的 `Advisor CLI` 胶囊两端偏方。
+- 为 `.dao-cli-pill` 显式设置 `corner-shape:round`，计算值 `superellipse(1)`；高 `32px`、四角 `16px`，标准半圆两端。
+
+## 0.1.0-dev.25 – dev.26 — Advisor CLI 活跃胶囊与会话许可
+
+- Composer 新增 `Advisor CLI` 胶囊，动态注册于原生 `conversation.input.left` 槽、排在权限行小齿轮右侧。
+- 全局亮色由两部分并集决定：本机 Codex／Antigravity 桌面 app、CLI Harness 进程，以及任意 DSH 会话的运行中 Advisor 回合。蓝底浅蓝字表示有活跃项，灰底白字表示无活跃；进程检测失败按活跃处理。
+- 新增每 DSH 会话持久许可 `allowAdv`，写入 `session-policy.json`；默认允许时胶囊有与文字同色的边框，悬停提示「允许当前会话使用ADV」，点击后边框消失并禁用该会话 Advisor 工具。
+- 工具入口按会话持久许可锁定 Codex／Antigravity Advisor 工具，返回 `ADV_DISABLED`；共享网络工具和额度工具不受影响。
+
+## 0.1.0-dev.23 – dev.24 — 美国节点强制前置与重试轮换
+
+- 新增 `NetworkGuard` 和共用工具 `adv_ensure_us_node`。所有 Codex／Antigravity CLI 启动与额度探测前同时验证 Clash 选中节点明确为美国且公网出口为 US。
+- 非美国或出口未确认时自动切到可用美国节点、回读控制器并复验；没有可用节点或复验失败则不启动 CLI。
+- `rotate:true` 允许 CLI 重试失败时在美国节点间切到另一个候选并复验后重试，不降级到非美国节点。
+
+## 0.1.0-dev.19 – dev.22 — 持久余量、出口自检与 UI 精简
+
+- 新增 Codex／Antigravity 官方余量采集、共享原子快照 `quota.json`、终端 5 小时／周进度条与 `codex_quota`／`antigravity_quota` 工具。
+- 每轮 Advisor 结束由宿主主动刷新共享快照；后续 dev.29 将页面改为纯读缓存。
+- 终端按钮栏新增可点击 IP 自检徽标与共用 `adv_ip_check`；显示美国绿、非美国红、失败红、检测中灰，不落盘 IP。
+- 移除状态栏冗余的 `视图=Codex`／`视图=Antigravity` 标签，保留状态、会话 ID、模型与余量。
+
+## 0.1.0-dev.11 – dev.18 — 模型／思考档路由与官方账号配置
+
+- Antigravity 默认推荐采用当前高性能档；`writing` 路由优先 Gemini Helium，`advice` 使用 Gemini Hydrogen 当前最高实际档。
+- Codex `codex_consult` 支持可选 `model`、`reasoning_effort`、`fresh:true`；新线程成功后替换该 DSH 会话映射，选定模型与档位随映射持久化。
+- 默认使用官方 bundled Codex 可执行文件与 `~/.codex` 配置；旧自定义配置仅由部署方显式覆盖。
+- 新增 `codex_interject`，通过官方 app-server `turn/steer` 向活动 Codex 回合注入 Operator 文本；同 invocation 继续并保留最后可见回复。
+
+## 0.1.0-dev.9 – dev.10 — Antigravity 官方后端
+
+- 新增官方 `agy` stream-json 适配器：增量可见回复、官方 conversation 续聊、模型与 usage 解析、取消、错误状态和独立转录。
+- 右侧 Advisor 终端可在 Codex／Antigravity 两视图切换，各自只显示当前 DSH 会话对应的记录。
+
+## 0.1.0-dev.1 – dev.8 — Advisor 核心与显示终端
+
+- 首批有限语义 `codex_*` 工具：咨询、续聊、等待、取回、取消、状态、可见历史与用量。
+- Codex 官方 app-server 持久 JSON-RPC 通道成为默认，显式 `exec` 回退保留。
+- 按 DSH 会话隔离原生线程映射、可见输出、invocation 与终端租约；后续 dev.29 已将侧边栏改为不参与 CLI 生命周期的本地日志回放。
+- typed interactive journal 区分 Operator、Advisor、思考阶段、工具、回复、错误与取消；隐藏 reasoning 永不进入日志或界面。
+
+## 更早的预览迭代
+
+仓库首个公开提交对应 `0.1.0-dev.27`；更早的本地实验记录不随公开历史发布。
+ — 侧边栏纯显示回放与 IP 蓝色合规待机态
 
 - 侧边栏生命周期与 Advisor CLI 完全解耦：客户端不再 acquire/heartbeat/release 租约、不发送关闭时 beacon、不在 running→结束触发额度刷新；仅每 600ms GET 只读 `/display` 并显示缓存余量。
 - `AdvisorService` 引入约 120ms 节流的本地会话日志增量写盘；Codex 流式可见阶段／工具事件以及 Antigravity 的文本增量在运行期间即可落盘。新增 `displaySnapshot`／`GET /display` 只从磁盘重建状态、entries 与 transcript，不接触 CLI 句柄、实时 invocation 或租约；重开页面允许延迟并可回放。

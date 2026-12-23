@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、出口 IP／Clash 美国节点保护与会话级许可控制。
 
-> 当前版本：`0.1.0-dev.29`（Windows 优先的开发预览）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前候选版本：`0.1.0-dev.31`（Windows 优先的开发预览；隔离验证通过，待在用户确认的生产合并/重启后生效）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
 ## 功能总览
@@ -14,6 +14,9 @@ DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续
 - **持久账户余量**：Codex／Antigravity 各两条进度条（5 小时、周），填充宽度＝官方剩余百分比；余量快照原子写盘并由所有实例共享。
 - **出口自检与安全切点**：终端按钮栏提供可点击 IP 自检徽标；所有外部 Codex／Antigravity CLI 启动前自动检查 Clash 选中节点与公网出口，不是美国节点先切到可用美国节点，失败关闭。
 - **Composer `Advisor CLI` 胶囊**：显示全局是否存在活跃的 Codex／Antigravity app、CLI Harness 或 Advisor 回合；同时可点击切换当前 DSH 会话是否允许使用 ADV，状态持久化并锁定对应工具。
+- **主回合级 CLI 槽位（dev.31）**：每个 DSH 会话每 provider 唯一进程；同一主回合内复用、轮末空闲立即回收，忙碌延迟到空闲或超时强清；取消/错误传播给在途工作，回收无法确认时阻断下一代。
+- **升格 OPE 待命闸门（dev.31）**：对升格会话，在 ORC 最终回复未取得/未转发、自有 Advisor 或原生后台任务/子代理未清时延迟自然收尾；事件驱动、不轮询，可与用户 steering/取消交互。无法撤回已提前显示的终结文本，只能保持回合并追加纠正提示。
+- **优雅退出协作（dev.31）**：只清点并回收本插件自有 CLI 进程树；桌面 Codex/Antigravity app 是用户入口，不登记、不报告、不终止。退出成功才调用宿主 appExit；无自有 CLI 时正常退出，清理失败或用户取消保留应用。
 
 ## 环境要求
 
@@ -22,7 +25,7 @@ DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续
 | 操作系统 | 当前在 Windows 上实测；进程枚举与取消路径含 Windows 专属实现 |
 | DSH | `0.3.0-rc.4` 系列，manifest 声明 `>=0.3.0-rc.4 <0.4.0-0` |
 | Node.js | `>=22` |
-| Codex | 已安装并登录的官方 Codex CLI；默认从 `%LOCALAPPDATA%/OpenAI/Codex/bin/*/codex.exe` 查找，默认配置目录 `~/.codex` |
+| Codex | 已安装并登录的官方桌面 Codex；插件每次 spawn 动态选择 `%ProgramFiles%\WindowsApps\OpenAI.Codex_*\app\resources\codex.exe` 最高版本，默认配置目录 `~/.codex`；显式 `codexExecutable` 仅作高级覆盖 |
 | Antigravity | 官方 `agy.exe`（默认 `%LOCALAPPDATA%/agy/bin/agy.exe`）及可用的官方账号 |
 | 网络保护 | Windows 上运行中的 Clash Verge，控制器默认 `http://127.0.0.1:9097`，选择器默认 `🔰 选择节点`，其中至少有一个明确命名的美国节点 |
 
@@ -40,7 +43,7 @@ git clone https://github.com/anne43983959/dsh-advisor-orchestrator.git
 
 具体追加依赖、安装与重载命令随 DSH 版本而变，请使用与你的 DSH 实例匹配的 `dsh plugin` 帮助或插件管理页。安装后，Host 半提供 Operator 工具与 HTTP 路由，客户端半在对话 Composer 和右侧边栏注册 UI。`cordis.patch.yml` 只声明插件 bundle，不内嵌个人配置。
 
-## Operator 工具（14 个）
+## Operator 工具（15 个）
 
 工具属于 DSH Operator；Advisor 输出仅作为外部建议，不等于用户授权，也不等于 DSH Operator 已执行。
 
@@ -67,6 +70,8 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 | `antigravity_consult` | `prompt` 必填；可选 `task_kind:'advice'\|'writing'`、`request_id` | 使用已安装官方 `agy` 在 `stream-json` print 模式完成一轮，增量写入专用终端并最终返回可见回复与官方 usage；同一 DSH 会话自动续聊同一 Antigravity 会话。该通道当前不支持中途插话。 |
 
 ### 账户余量与网络共用工具
+
+第三方建议工具 **`adv_model_fingerprint`** 经官方 Dubias `lmfpd --codex-cli --json` 与 `lm.ikale.io` 参考库获取模型指纹排名。默认低成本 `gpt-5.6-luna`、low、1 样本、1 轮、0 重试；它是额外独立 Codex `exec` 消耗真实额度，只用于 Codex，不采样 Antigravity。先过美国节点前置；返回清洗后的官方报告，不泄露原始样本。无有效计分时明确 `FINGERPRINT_UNSCORED`；仅作第三方旁证，不是通用智力测评或单独降智诊断。运行缓存位于 `$DSH_HOME/advisor-orchestrator/fingerprint-runtime`，可用 `DSH_ADVISOR_FPD_ENTRY` 覆盖，未安装返回 `FINGERPRINT_RUNTIME_MISSING`。
 
 | 工具 | 参数 | 作用 |
 | --- | --- | --- |
