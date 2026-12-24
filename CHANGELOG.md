@@ -2,6 +2,13 @@
 
 本项目遵循语义化版本；`1.0.0` 起功能集合闭合并进入正式发布。以下为面向公开发布的变更摘要，更早的 `0.1.0-dev.N` 条目保留为开发史。
 
+## 2.1.3 — 逐 provider 到期隔离与启动源审计（2026-12-24）
+
+- 整体审计所有 child_process 使用点后修复残留过度启动：此前任一 provider 到期会一起查询两个额度 CLI。现在 `QuotaMonitor._providerDue` / `_runDue` 逐 provider 判断，仅调用真正到期的 queryCodex 或 queryAgy，另一方原样沿用已保存快照不启动进程。
+- 自动额度刷新由回复事件限定额度提供方：Codex 回复只检查 Codex，Antigravity 回复只检查 Antigravity；手动↻分别检查两者、仅查询到期者；`codex_quota`／`antigravity_quota`只处理各自provider。三个入口保持严格日期边界（now>resets_at）、不可用新周期如实落盘。
+- ADV独立复审（max档）结论：狭义空闲惰性PASS、完整验收FAIL；OPE据其反例修复冷启动单provider空引用与逐provider inFlight并发合并，GET无内存回退、冻结时手动POST返回409。仍保留P1交付前触发可能被外层丢弃、P2在途辅助进程退出清单与Codex初始化取消竞态，详见审计报告，不宣称完整验收通过。
+- `npm run check`通过；`npm test`65/65（主45、其余20）。
+
 ## 2.1.2 — 进度条悬停改为按当前时间估算重置倒计时（2026-12-24）
 
 - 悬停进度条不再显示静态绝对日期，而是在渲染时读取一次 `Date.now()` 与持久化 `resets_at` 相减，按预计时长显示：`预计 X天Y小时Z分后重置`；无天时省略天为`预计 Y小时Z分后重置`；不足一小时为`预计 Z分后重置`。分钟向上取整，不设定时器或动态刷新；已到/超过显示`已到重置时间`，null或无效显示`重置时间未知`。
