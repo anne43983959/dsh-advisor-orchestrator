@@ -11,8 +11,11 @@
 - **Decide（决策与任务修订）**：形成/修改计划、切换方案、调整任务树、冻结范围或提交前，常态请 ADV 评审优先级、风险、最小可逆步骤与验收门槛；出现新证据时请它共同修订任务与停止条件，而不是为既定结论找背书。
 - **Act（执行）**：执行中证据推翻假设、连续失败、实现偏离或跨模块耦合升高时，把真实新证据回传同一线程并请求下一步建议；无需对每个工具调用咨询。
 - **Review（验收与复盘）**：交付前请 ADV 作为独立验收官检查遗漏验收点、回归风险、证据覆盖和未验证声明；重要节点/失败后请它复盘判断偏差、根因、可复用经验与下一步，使复盘成为下一 OODA 循环的输入。
+- **模型档位（2026-12-24 用户定标）**：凡 ADV 实际承担智力输出（分析、规划、评审、验收判断、写作等），`codex_consult` 必须显式/配置使用当前最先进可用模型的最大思考强度（本实例 `gpt-6.3-astra` / `max`）；不能默认降到 Luna。只有 ADV 实际仅作 CLI 侧执行者、按既定脚本完成纯功能验收时可临时 `gpt-5.6-luna`。详见 [Agent 间沟通](agent-communication.md)。
 - **输入与效率**：给目标、已确认事实、约束、候选/当前方案、真实未知、需要判断的问题与期望产物；事实、推断和未知分开。优先续聊同一线程，聚焦单一认知任务并回传新证据；需要独立第二视角时才新开线程。
 - **边界**：Advisor 建议不是授权或已执行事实；其规划权威限于协助完成用户目标，不高于用户当前授权、审批、权限与预算。最终执行、核验与回复仍由 Operator 负责；需 ADV 直接写最终回复时才按卷二升格。完整工作法见 [ADV 常态化方法论](adv-normal-methodology.md)。
+
+- **身份与语域（2026-12-24）**：OPE 是进行工具执行的 AI agent，ADV 是另一个 agent。普通咨询首轮/新任务边界先声明“我是 OPE（DSH Operator agent），不是终端用户；这是 agent 间工作通信”，请 ADV 直接给结论、依据、未知风险、下一步与验收，不采用面向终端用户的客服/营销/说明文策略。只有明确请求面向用户的文稿时例外。详见 [Agent 间沟通](agent-communication.md)。
 
 ## 2. 两个 Advisor 后端与选型
 
@@ -27,8 +30,8 @@
 
 | 后端／分组 | 当前可见模型 ID | 支持思考档 | 路由说明 |
 | --- | --- | --- | --- |
-| Codex · ChatGPT Plus 官方 `.codex` | `gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6-astra`、`gpt-6-sol` | `low`、`medium`、`high`、`xhigh`、`max`、`ultra` | 当前更高能力档；按任务实测择优并开最高合适档 |
-| Codex · 快速／旧代 | `gpt-6-luna`、`gpt-5.6-luna` | `low`、`medium`、`high`、`xhigh`、`max` | 轻量或旧代兼容；`gpt-5.6-luna` 仅当前冒烟测试映射，不是全局默认 |
+| Codex · ChatGPT Plus 官方 `.codex` | `gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6-astra`、`gpt-6-sol` | `low`、`medium`、`high`、`xhigh`、`max`、`ultra` | 当前更高能力档；承担智力输出时用最先进可用模型最大实际思考档 |
+| Codex · 快速／旧代 | `gpt-6-luna`、`gpt-5.6-luna` | `low`、`medium`、`high`、`xhigh`、`max` | 仅旧代兼容/纯功能验收执行者候选；不得承担智力输出 |
 | Antigravity · Gemini Hydrogen | `gemini-4-hydrogen-xhigh`、`gemini-4-hydrogen-high`、`gemini-4-hydrogen-medium`、`gemini-4-hydrogen-low` | `low`、`medium`、`high`、`xhigh` | 通用 `advice` 当前默认 `gemini-4-hydrogen-xhigh` |
 | Antigravity · Gemini Helium | `gemini-helium-xhigh`、`gemini-helium-high`、`gemini-helium-medium`、`gemini-helium-low` | `low`、`medium`、`high`、`xhigh` | 写作按需优先 `gemini-helium-xhigh` |
 
@@ -73,8 +76,8 @@
 Operator 完成用户需求初析后再咨询 Advisor；首轮使用下列**普通咨询模板**，不要套用卷二升格模板，也不要要求 Advisor 直接向用户写最终答复。按后端填入对应工具：Codex 用 `codex_consult`，Antigravity 通用咨询或写作按需用 `antigravity_consult`。
 
 ```text
-【普通咨询｜非升格】
-请以 Advisor 身份为当前 Operator 提供独立研判；当前由我（Operator）负责理解用户需求、执行和最终交付，你只返回建议、证据要求或可执行方案。
+【OPE→ADV｜agent 间工作咨询｜非升格】
+我是 OPE（DSH Operator，一个 AI agent），不是终端用户；这是 agent 与 agent 的工作通信。请以同级技术协作者/Advisor 身份提供独立研判：我负责理解用户需求、执行和最终交付，你直接返回结论、依据、未知与风险、建议动作或可执行方案。不要采用面向终端用户的客服/营销/泛说明口吻，省略寒暄与重复题干。
 
 - 任务性质与 OODA 阶段：<如 Observe/Orient 共析／方案决策与任务修订／执行中复盘／独立验收／失败复盘／写作协作等>
 - 用户目标：<原文目标或准确转述>
@@ -128,6 +131,7 @@ Operator 完成用户需求初析后再咨询 Advisor；首轮使用下列**普�
 
 ## 10. ADV 常态化使用自检
 
+- 我是否明确说明了 OPE 的 agent 身份并要求 agent-to-agent 语域，避免让 ADV 误把内部协作用面向用户的输出策略处理？
 - 我是否在 OODA 起始就主动邀请 ADV 帮看盲区、假设和未知，而不是等到卡住或失败？
 - 方案/任务修订、关键证据变化、验收、失败复盘时是否常态回请，并给出可核验事实而非诱导性结论？
 - 是否保持成本纪律：聚焦上下文、复用线程、小步迭代、核验后回传证据，不把“请顾问”变成重流程或纯背书？
