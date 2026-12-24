@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、出口 IP／Clash 美国节点保护与会话级许可控制。
 
-> 当前候选版本：`0.1.0-dev.33`（Windows 优先的开发预览；隔离验证通过，待在用户确认的生产合并/重启后生效）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前候选版本：`0.1.0-dev.34`（Windows 优先的开发预览；隔离验证通过，待在用户确认的生产合并/重启后生效）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
 ## 功能总览
@@ -11,7 +11,7 @@ DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续
 - **模型与写作路由**：`antigravity_consult` 默认 `advice` 使用当前高性能档 `gemini-4-hydrogen-xhigh`；`writing` 按需优先 `gemini-helium-xhigh`。Codex 可在首次咨询时选择 `model` 与 `reasoning_effort`，`fresh:true` 新建原生线程并替换该 DSH 会话的映射。具体型号以当前官方 CLI 可用列表为准。
 - **会话隔离**：每个 DSH 会话拥有独立的逻辑线程映射、运行中 invocation、可见输出缓存、本地持久日志与许可开关；工具不能读取或控制其他 DSH 会话的 Advisor。
 - **右侧只读 Advisor 终端**：原生右侧边栏标签，只作为本地会话日志的显示 UI，与 CLI 生命周期解耦；可切换 Codex／Antigravity 视图，从增量落盘的本地会话记录重建可见交互历史、运行阶段、工具进度与最终回复，允许轮询与落盘延迟；不输出隐藏推理，不冒充 OS PTY。
-- **OPE／ADV 共同共识技能（dev.33）**：随包技能重组为轻量索引入口、双方首轮必读的共同共识卷及角色分卷（OPE 普通咨询／升格、ADV、ORC、消息协议、工具参考）。宿主在首轮、新线程、模式切换或契约版本升级时自动从同一份共同共识生成并注入契约，不再使用旧“仅普通 Advisor”模板；Antigravity 首轮也注入。健康同线程续聊只附简短模式包装与 OPE 增量，不重发共识、身份、背景或历史；失败首轮可重试注入。
+- **OPE／ADV 协作指南与两卷模式（dev.34）**：`SKILL.md` 标题《Advisor协作及 Orchestrator协作临时升格操作指南》，同时承载 OPE／ADV 共同共识、PTC 自动装载 banner 与四卷索引。附件严格为四份角色增量：OPE 卷一常态（OODA、工具与模型路由、首轮／增量模板、质量）、OPE 卷二仅升格时读、ADV 卷一常态、ADV 卷二仅升格时读。宿主首轮／新线程／模式切换／契约升级时自动注入 `SKILL.md` 加当前模式对应的 ADV 卷（普通=ADV卷一，升格=ADV卷二）；健康续聊仅短模式前缀与增量，不重发规则、背景或历史。
 - **持久账户余量**：Codex／Antigravity 各两条进度条（5 小时、周），填充宽度＝官方剩余百分比；余量快照原子写盘并由所有实例共享。侧边栏打开即强制刷新、此后每 30 秒再次强制刷新并更新显示；宿主另在 Advisor 回合结束与池化 CLI 于主回合末确认回收后主动强制刷新，旧缓存响应不会覆盖较新的成功快照。
 - **出口自检与安全切点**：终端按钮栏提供可点击 IP 自检徽标；所有外部 Codex／Antigravity CLI 启动前自动检查 Clash 选中节点与公网出口，不是美国节点先切到可用美国节点，失败关闭。
 - **Composer `Advisor CLI` 胶囊**：显示全局是否存在活跃的 Codex／Antigravity app、CLI Harness 或 Advisor 回合；同时可点击切换当前 DSH 会话是否允许使用 ADV，状态持久化并锁定对应工具。
@@ -133,7 +133,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 一旦出现明显降智特征，OPE 应暂停继续调用该 ADV，不把可疑输出作为可靠结论执行、包装或冒充权威最终答复；除用户已有明确授权外，不静默切换到其他后端。OPE 必须如实告诉用户观察到哪些具体特征、判断依据与不确定性、受影响的后端／会话、哪些结果未验证、已经暂停的动作、仍有效的进展和剩余任务。该规则是技能层的质量行为约束，不是模型能力的自动检测或硬编码开关；是否恢复使用或调整持久会话许可由用户决定。
 
-详情见随包技能[共同共识](assets/advisor-orchestrator-modes/references/shared-consensus.md)第 9 节与[工具参考](assets/advisor-orchestrator-modes/references/tools.md)第 4 节；共同共识为 OPE 与 ADV 双方首轮必读，角色卷只写增量职责。
+详情见随包技能[操作指南](assets/advisor-orchestrator-modes/SKILL.md)第 9 节、[OPE 卷一](assets/advisor-orchestrator-modes/references/operator-vol1-advisor.md)第 6 节与[ADV 卷二](assets/advisor-orchestrator-modes/references/orchestrator.md)第 5 节；共同内容只在指南维护，四份附件仅作 OPE／ADV 各自增量。
 
 ## 美国节点强制前置
 
@@ -241,16 +241,16 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 ```bash
 npm run check       # 所有 lib 与测试脚本的 Node 语法检查
-npm test            # Node 内置测试运行器，离线 mock；2026-12-24 dev33 复测：`tests/run-tests.mjs` 41/41、`node --test` 三文件 20/20，共 61 项通过
+npm test            # Node 内置测试运行器，离线 mock；2026-12-24 dev34 复测：`tests/run-tests.mjs` 41/41、`node --test` 三文件 20/20，共 61 项通过
 ```
 
-离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、默认模型与显式模型／fresh 映射、Codex app-server JSON-RPC 与 `turn/steer`、隐藏 reasoning 隔离、typed journal 持久化与重载、流式运行期间 Codex／Antigravity 节点增量写入本地日志、仅凭磁盘快照重建显示且不触碰租约或额度刷新、旧租约兼容状态机、多会话隔离、真实经 mock 的取消、停止和续聊、余量解析／持久化／触发去重／CLI前置、侧栏每30秒POST强制刷新与旧缓存防覆盖、池化CLI确认回收后按provider强制刷新及退出清理不启动额度CLI、共同共识同源注入与首轮失败重试、两后端普通／升格模式切换后仅初始化一次与增量续聊短包装、技能轻量索引／角色分卷／链接完整性、IP 检测回退与缓存、Clash 非美国→美国切换与轮换失败关闭、全局 app／CLI 活跃分类与 Advisor 回合并集、策略磁盘持久化与工具锁、客户端槽顺序／颜色／边框／提示文案。
+离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、默认模型与显式模型／fresh 映射、Codex app-server JSON-RPC 与 `turn/steer`、隐藏 reasoning 隔离、typed journal 持久化与重载、流式运行期间 Codex／Antigravity 节点增量写入本地日志、仅凭磁盘快照重建显示且不触碰租约或额度刷新、旧租约兼容状态机、多会话隔离、真实经 mock 的取消、停止和续聊、余量解析／持久化／触发去重／CLI前置、侧栏每30秒POST强制刷新与旧缓存防覆盖、池化CLI确认回收后按provider强制刷新及退出清理不启动额度CLI、指南同源注入与当前模式角色卷附加、首轮失败重试、两后端普通／升格模式切换后仅初始化一次与增量续聊短包装、单指南＋四附件约束／PTC自动装载区块位置与格式／链接完整性、IP 检测回退与缓存、Clash 非美国→美国切换与轮换失败关闭、全局 app／CLI 活跃分类与 Advisor 回合并集、策略磁盘持久化与工具锁、客户端槽顺序／颜色／边框／提示文案。
 
 `tests/live-*.mjs` 为 opt-in 真实 CLI 测试，会消耗真实账号额度并访问外部 Harness，不属于 `npm test`。运行前自行审查参数、隔离工作区以及 Clash 美国节点状态。
 
 ## 已知限制
 
-- 版本仍是 `0.1.0-dev.33` 开发预览；工具契约、HTTP 响应字段、磁盘 schema 与 UI 细节可能继续调整，尚无稳定版兼容承诺。
+- 版本仍是 `0.1.0-dev.34` 开发预览；工具契约、HTTP 响应字段、磁盘 schema 与 UI 细节可能继续调整，尚无稳定版兼容承诺。
 - Windows 为主要实测平台；进程活跃检测与进程树取消依赖 Windows 工具。其他系统未作为公开支持目标；在其他系统上进程检测按不确定处理（偏亮），Clash 美国节点前置仍会要求本机控制器可访问。
 - Clash 集成按 Clash Verge 默认运行时布局实现，组名与 API 位置可覆盖；控制器 secret 来源或控制 API 不同的其他 Clash 客户端尚未验证。
 - Antigravity 通道是每轮官方 `agy --print` 的一次性进程，当前无中途 steer；超时或取消会终止本插件拥有的子进程。
