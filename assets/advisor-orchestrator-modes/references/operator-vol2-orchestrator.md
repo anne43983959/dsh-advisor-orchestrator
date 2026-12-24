@@ -1,6 +1,6 @@
 # Operator 卷二：Orchestrator 委托与临时升格操作
 
-> 读者：DSH Operator（OPE）。**仅进入 ORC模式时按需增量读**：仍在 ADV模式不预读本卷。共同身份、模式效力、模型铁律与一般沟通已在[本指南](../SKILL.md)；本卷只写进入 ORC模式后 OPE 额外要做的透明转发、执行、回执、交付与退出，不重复常态卷或另附一份共同规则。
+> 读者：DSH Operator（OPE）。**仅进入 ORC模式时按需增量读**：仍在 ADV模式不预读本卷。共同身份、模式效力、沟通与证据规则已在[本指南](../SKILL.md)；本卷只写进入 ORC模式后 OPE 额外要做的透明转发、执行、回执、交付与退出，不重复常态卷或另附一份共同规则。
 
 ## 1. 进入 ORC模式：Operator 只改变协作位置
 
@@ -25,7 +25,7 @@
 
 ## 3. ORC模式首次启动模板（保留标记，只发一次）
 
-在确认用户要求／同意后，用 `codex_consult`（模型与强度按共同指南§3及当前实际可用目录选择；ORC任务默认最新 Sol，按难度用 high 或 medium，仅任务重要且复杂时允许 Astra＋max；可 fresh 或明确的 ORC模式首次回合）或 `antigravity_consult` 发下面信封；写作类任务优先 Gemini 顾问，仅在其无可用额度或不可用时回退 ChatGPT 并如实报告。标记必须在首个非空行完整保留，供身份与待命闸门识别。
+在确认用户要求／同意后，用 `codex_consult`（模型与强度按 Operator 卷一§3.1及当前实际可用目录选择；ORC任务默认最新 Sol，按难度用 high 或 medium，仅任务重要且复杂时允许 Astra＋max；可 fresh 或明确的 ORC模式首次回合）或 `antigravity_consult` 发下面信封；写作类任务优先 Gemini 顾问，仅在其无可用额度或不可用时回退 ChatGPT 并如实报告。标记必须在首个非空行完整保留，供身份与待命闸门识别。
 
 ```text
 【升格模式 · 首次启动｜ORC 自备】
