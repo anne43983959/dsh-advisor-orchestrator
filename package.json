@@ -1,6 +1,6 @@
 {
   "name": "dsh-advisor-orchestrator",
-  "version": "0.1.0-dev.35",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "DeepSeek Harness plugin for Codex and Antigravity Advisor tools, per-session terminal views, account quota bars, and network and session safety guards.",

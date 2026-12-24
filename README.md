@@ -1,8 +1,8 @@
 # dsh-advisor-orchestrator
 
-DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、出口 IP／Clash 美国节点保护与会话级许可控制。
+DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、实际外链出口保护（需要切换时操作 Clash）与会话级许可控制。
 
-> 当前候选版本：`0.1.0-dev.35`（Windows 优先的开发预览；隔离验证通过，待在用户确认的生产合并/重启后生效）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前正式版本：`1.0.0`（Windows 优先的完整可用发布；已完成离线回归、真实外链与额度探针验证，并由用户确认发布）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
 ## 功能总览
@@ -11,13 +11,13 @@ DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续
 - **模型与写作路由**：`antigravity_consult` 默认 `advice` 使用当前高性能档 `gemini-4-hydrogen-xhigh`；`writing` 按需优先 `gemini-helium-xhigh`。Codex 可在首次咨询时选择 `model` 与 `reasoning_effort`，`fresh:true` 新建原生线程并替换该 DSH 会话的映射。具体型号以当前官方 CLI 可用列表为准。
 - **会话隔离**：每个 DSH 会话拥有独立的逻辑线程映射、运行中 invocation、可见输出缓存、本地持久日志与许可开关；工具不能读取或控制其他 DSH 会话的 Advisor。
 - **右侧只读 Advisor 终端**：原生右侧边栏标签，只作为本地会话日志的显示 UI，与 CLI 生命周期解耦；可切换 Codex／Antigravity 视图，从增量落盘的本地会话记录重建可见交互历史、运行阶段、工具进度与最终回复，允许轮询与落盘延迟；不输出隐藏推理，不冒充 OS PTY。
-- **Advisor／Orchestrator 协作指南与四份角色卷（dev.35）**：`SKILL.md` 第 1 章同时是名词解释，先定义 Operator（缩写 OPE）、Advisor（缩写 ADV）、Orchestrator（缩写 ORC）与 DeepSeek Harness（DSH），正文之后统一用缩写；所有标题保持角色全称。协作模式只写 **ADV模式**（OPE 自己分析、执行、写最终回复，ADV 给建议）或 **ORC模式**（用户要求或同意后临时升格，ADV 成为 ORC，直接分析原文并亲写最终回复，OPE 透明转发与回执）。宿主首轮／新线程／模式切换／契约升级自动注入共同指南加当前模式 ADV 卷；续聊仅带 `模式=ADV模式`／`模式=ORC模式` 短前缀与增量，不重发规则或历史。附件严格四份：Operator／Advisor 各卷一常态、卷二仅 ORC模式按需。
+- **Advisor／Orchestrator 协作指南与四份角色卷（1.0.0）**：`SKILL.md` 第 1 章同时是名词解释，先定义 Operator（缩写 OPE）、Advisor（缩写 ADV）、Orchestrator（缩写 ORC）与 DeepSeek Harness（DSH），正文之后统一用缩写；所有标题保持角色全称。协作模式只写 **ADV模式**（OPE 自己分析、执行、写最终回复，ADV 给建议）或 **ORC模式**（用户要求或同意后临时升格，ADV 成为 ORC，直接分析原文并亲写最终回复，OPE 透明转发与回执）。宿主首轮／新线程／模式切换／契约升级自动注入共同指南加当前模式 ADV 卷；续聊仅带 `模式=ADV模式`／`模式=ORC模式` 短前缀与增量，不重发规则或历史。附件严格四份：Operator／Advisor 各卷一常态、卷二仅 ORC模式按需。
 - **持久账户余量**：Codex／Antigravity 各两条进度条（5 小时、周），填充宽度＝官方剩余百分比；余量快照原子写盘并由所有实例共享。侧边栏打开即强制刷新、此后每 30 秒再次强制刷新；宿主另在 Advisor 回合结束与池化 CLI 确认回收后刷新。这些官方额度查询会短时启动 `codex`／`agy` 子进程，但宿主按 PID 把它们排除在 Advisor CLI 活跃计数与指示灯之外，不把插件自己的探针误报为真实 CLI。
 - **出口自检与安全切点**：终端按钮栏提供可点击 IP 自检徽标。判定只信当前真实外链观测：三个独立外部 IP 归属服务须至少两个成功且国家一致，并至少一个 Google／Gstatic `generate_204` 连通；不把 Clash 节点名称、分组或选中项当作美国证据。只有外链不满足美国或显式轮换时才调用 Clash 切换，逐节点实测归属，失败关闭。
 - **Composer `Advisor CLI` 胶囊**：显示全局是否存在活跃的 Codex／Antigravity app、CLI Harness 或 Advisor 回合；同时可点击切换当前 DSH 会话是否允许使用 ADV，状态持久化并锁定对应工具。
-- **主回合级 CLI 槽位（dev.31）**：每个 DSH 会话每 provider 唯一进程；同一主回合内复用、轮末空闲立即回收，忙碌延迟到空闲或超时强清；取消/错误传播给在途工作，回收无法确认时阻断下一代。每次确认回收成功后强制刷新一次官方余量；宿主退出清理不触发额度 CLI。
-- **升格 OPE 待命闸门（dev.31）**：对升格会话，在 ORC 最终回复未取得/未转发、自有 Advisor 或原生后台任务/子代理未清时延迟自然收尾；事件驱动、不轮询，可与用户 steering/取消交互。无法撤回已提前显示的终结文本，只能保持回合并追加纠正提示。
-- **优雅退出协作（dev.31）**：只清点并回收本插件自有 CLI 进程树；桌面 Codex/Antigravity app 是用户入口，不登记、不报告、不终止。退出成功才调用宿主 appExit；无自有 CLI 时正常退出，清理失败或用户取消保留应用。
+- **主回合级 CLI 槽位（1.0.0）**：每个 DSH 会话每 provider 唯一进程；同一主回合内复用、轮末空闲立即回收，忙碌延迟到空闲或超时强清；取消/错误传播给在途工作，回收无法确认时阻断下一代。每次确认回收成功后强制刷新一次官方余量；宿主退出清理不触发额度 CLI。
+- **升格 OPE 待命闸门（1.0.0）**：对升格会话，在 ORC 最终回复未取得/未转发、自有 Advisor 或原生后台任务/子代理未清时延迟自然收尾；事件驱动、不轮询，可与用户 steering/取消交互。无法撤回已提前显示的终结文本，只能保持回合并追加纠正提示。
+- **优雅退出协作（1.0.0）**：只清点并回收本插件自有 CLI 进程树；桌面 Codex/Antigravity app 是用户入口，不登记、不报告、不终止。退出成功才调用宿主 appExit；无自有 CLI 时正常退出，清理失败或用户取消保留应用。
 
 ## 环境要求
 
@@ -135,7 +135,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 详情见随包技能[操作指南](assets/advisor-orchestrator-modes/SKILL.md)第 9 节、[Operator 卷一](assets/advisor-orchestrator-modes/references/operator-vol1-advisor.md)第 6 节与[Advisor 卷二](assets/advisor-orchestrator-modes/references/orchestrator.md)第 5 节；共同内容只在指南维护，四份附件仅作 Operator／Advisor 各自增量。
 
-## 美国节点强制前置
+## 实际出口强制前置
 
 所有会启动外部 Codex／Antigravity CLI 的路径在 spawn 前自动调用同一个 `NetworkGuard.ensureUS`：Consult／Continue／Antigravity 回合，以及额度查询 CLI 探测。Operator 也可直接调用 `adv_ensure_us_node` 预检或重试轮换。
 
@@ -255,7 +255,7 @@ npm test            # Node 内置测试运行器，离线 mock；2026-12-24 dev3
 
 ## 已知限制
 
-- 版本仍是 `0.1.0-dev.35` 开发预览；工具契约、HTTP 响应字段、磁盘 schema 与 UI 细节可能继续调整，尚无稳定版兼容承诺。
+- 版本为 `1.0.0` 正式版，当前功能集合已经闭合且可交付：双后端 Advisor、协作指南、只读终端、官方余量的准确显示、对外链实测负责的出口闸门与会话级许可。1.x 系列优先保持现有工具契约、HTTP 响应字段与磁盘 schema 的向后兼容；功能新增或破坏性调整按语义化版本记录，不把后续演进当作当前版本的未完成项。
 - Windows 为主要实测平台；进程活跃检测与进程树取消依赖 Windows 工具。其他系统未作为公开支持目标；在其他系统上进程检测按不确定处理（偏亮），外链实际出口为美国时闸门不依赖 Clash 控制器；需要切换或轮换时仍要求本机控制器可访问。
 - Clash 集成按 Clash Verge 默认运行时布局实现，组名与 API 位置可覆盖；控制器 secret 来源或控制 API 不同的其他 Clash 客户端尚未验证。
 - Antigravity 通道是每轮官方 `agy --print` 的一次性进程，当前无中途 steer；超时或取消会终止本插件拥有的子进程。
