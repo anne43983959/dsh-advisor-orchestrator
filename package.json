@@ -1,6 +1,6 @@
 {
   "name": "dsh-advisor-orchestrator",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "DeepSeek Harness plugin for Codex and Antigravity Advisor tools, per-session terminal views, account quota bars, and network and session safety guards.",
@@ -19,7 +19,7 @@
   ],
   "scripts": {
     "test": "node tests/run-tests.mjs && node --test tests/lifecycle-slots.test.mjs tests/ope-standby-gate.test.mjs tests/lifecycle-hardening.test.mjs",
-    "check": "node --check lib/index.js && node --check lib/client.js && node --check lib/advisor-service.js && node --check lib/codex-adapter.js && node --check lib/codex-appserver-adapter.js && node --check lib/antigravity-adapter.js && node --check lib/skill.js && node --check lib/terminal-leases.js && node --check lib/contract.js && node --check lib/prompts.js && node --check lib/state-store.js && node --check lib/quota.js && node --check lib/ip-check.js && node --check lib/network-guard.js && node --check lib/harness-activity.js && node --check lib/session-policy.js && node --check tests/run-tests.mjs && node --check tests/mock-codex-appserver.mjs && node --check tests/mock-antigravity.mjs && node --check tests/mock-codex.mjs && node --check tests/live-codex-smoke.mjs && node --check tests/live-workspace-write.mjs && node --check lib/model-fingerprint.js && node --check tests/mock-fpd.mjs && node --check lib/codex-executable.js && node --check lib/turn-lifecycle.js && node --check lib/session-cli-slots.js && node --check tests/lifecycle-slots.test.mjs && node --check lib/ope-standby-ledger.js && node --check lib/ope-standby-gate.js && node --check lib/exit-control.js && node --check tests/ope-standby-gate.test.mjs && node --check tests/lifecycle-hardening.test.mjs"
+    "check": "node --check lib/index.js && node --check lib/client.js && node --check lib/advisor-service.js && node --check lib/codex-adapter.js && node --check lib/codex-appserver-adapter.js && node --check lib/antigravity-adapter.js && node --check lib/skill.js && node --check lib/terminal-leases.js && node --check lib/contract.js && node --check lib/prompts.js && node --check lib/state-store.js && node --check lib/quota.js && node --check lib/ip-check.js && node --check lib/clash-control.js && node --check lib/harness-activity.js && node --check lib/session-policy.js && node --check tests/run-tests.mjs && node --check tests/mock-codex-appserver.mjs && node --check tests/mock-antigravity.mjs && node --check tests/mock-codex.mjs && node --check tests/live-codex-smoke.mjs && node --check tests/live-workspace-write.mjs && node --check lib/model-fingerprint.js && node --check tests/mock-fpd.mjs && node --check lib/codex-executable.js && node --check lib/turn-lifecycle.js && node --check lib/session-cli-slots.js && node --check tests/lifecycle-slots.test.mjs && node --check lib/ope-standby-ledger.js && node --check lib/ope-standby-gate.js && node --check lib/exit-control.js && node --check tests/ope-standby-gate.test.mjs && node --check tests/lifecycle-hardening.test.mjs"
   },
   "engines": {
     "node": ">=22"

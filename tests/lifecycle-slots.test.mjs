@@ -99,18 +99,16 @@ test('runtime integration: createRuntime slots reuse one live adapter within a t
   } finally { await sup.disposeAll('test-cleanup'); runtime.service.dispose(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('runtime integration: verified pooled-CLI reap at main-turn end forces one quota refresh per provider; shutdown cleanup stays silent', async () => {
+test('runtime integration: quota refreshes once per delivered reply; pooled-CLI reap and shutdown never refresh', async () => {
   const dir = tmpDir(); const created = []; const quotaCalls = []; const factory = adapterFactory(created); const sup = new TurnSlotSupervisor({ cleanupWaitMs: 500 });
   const quota = { refresh: async input => { quotaCalls.push({ ...input, disposed: created.map(rec => rec.disposed) }); return { ok: true }; }, getCachedSnapshot: () => null };
-  const runtime = createRuntime({ stateDir: dir, networkGuard: { ensureUS: async () => ({ ok: true }) }, quota, activity: { getStatus: async () => ({ ok: true }) }, turnTracker: { current: new Map([['s-reap', 1]]) }, lifecycleSupervisor: sup, codexAdapterFactory: factory, antigravityAdapterFactory: factory });
+  const runtime = createRuntime({ stateDir: dir, quota, activity: { getStatus: async () => ({ ok: true }) }, turnTracker: { current: new Map([['s-reap', 1]]) }, lifecycleSupervisor: sup, codexAdapterFactory: factory, antigravityAdapterFactory: factory });
   try {
     const c = runtime.service.consult('s-reap', { taskKind: 'advice', prompt: 'quota after codex' }); assert.equal((await runtime.service.wait('s-reap', c.invocation_id, 3000)).status, 'succeeded');
     const a = await runtime.service.antigravityConsult('s-reap', { prompt: 'quota after agy', taskKind: 'advice' }, dir); assert.equal(a.status, 'succeeded');
     assert.equal(created.length, 2); assert.equal(created.every(rec => rec.disposed === 0), true);
-    assert.deepEqual(quotaCalls.map(x => x.reason).sort(), ['agy-turn-end', 'codex-turn-end']); // invocation-end refresh remains intact while pooled CLI is still alive
-    const beforeEnd = quotaCalls.length; runtime.service.endMainTurn('s-reap', 1, 'completed'); await waitUntil(() => created.every(rec => rec.disposed === 1) && quotaCalls.length >= beforeEnd + 2);
-    const lifecycle = quotaCalls.slice(beforeEnd); assert.deepEqual(lifecycle.map(x => x.reason).sort(), ['antigravity-cli-turn-end', 'codex-cli-turn-end']); assert.deepEqual(lifecycle.map(x => x.disposed.every(n => n === 1)), [true, true]); assert.equal(new Set(lifecycle.map(x => x.triggerId)).size, 2); assert.equal(lifecycle.every(x => x.triggerId.startsWith('cli:')), true); assert.equal(sup.sessions.has('s-reap'), false);
-    await tick(20); assert.equal(quotaCalls.length, beforeEnd + 2); // exactly once per reaped runtime, not replayed by polling
+    assert.deepEqual(quotaCalls.map(x => x.reason).sort(), ['agy-reply-delivered', 'codex-reply-delivered']); assert.equal(quotaCalls.every(x => x.triggerId.startsWith('reply:')), true); // answer returned into DSH context refreshes while pooled CLI is still alive
+    const beforeEnd = quotaCalls.length; runtime.service.endMainTurn('s-reap', 1, 'completed'); await waitUntil(() => created.every(rec => rec.disposed === 1)); assert.equal(sup.sessions.has('s-reap'), false); await tick(30); assert.equal(quotaCalls.length, beforeEnd); // verified reap never launches quota CLIs
     runtime.turnTracker.current.set('s-reap', 2); const next = runtime.service.consult('s-reap', { taskKind: 'advice', prompt: 'quota on dispose' }); assert.equal((await runtime.service.wait('s-reap', next.invocation_id, 3000)).status, 'succeeded'); const beforeShutdown = quotaCalls.length; await sup.disposeAll('host-dispose'); await tick(20); assert.equal(created[2].disposed, 1); assert.equal(quotaCalls.length, beforeShutdown); // shutdown reaping must not launch quota CLIs
   } finally { await sup.disposeAll('test-cleanup'); runtime.service.dispose(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

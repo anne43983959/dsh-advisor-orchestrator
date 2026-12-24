@@ -31,7 +31,10 @@
 - **Antigravity**：`antigravity_consult` 一次调用运行并返回完整结果，同一 DSH 会话续同一 conversation ID；当前无中途插话接口，模式切换改向只能在回合边界处理。`task_kind:"advice"` 用于通用咨询，`task_kind:"writing"` 用于明确的写作协作，按当前路由选写作优先的 Gemini 写作档；常规工程分析不因输出自然语言就路由写作。
 - **模型铁律由 OPE 在调用层落实**：凡 ADV 实际承担智力输出，选择当前最先进可用模型并开启最大实际思考档。当前 Codex 已实测受理 `gpt-6.3-astra` / `reasoning_effort:"max"`；在首轮或 fresh 时显式传入，续聊沿用已存模型／档位。仅当 ADV 实际只做 CLI 侧既定脚本的纯功能验收、无需独立判断时，才可临时 `gpt-5.6-luna`，结束恢复高档。插件代码默认 `xhigh` 不等于用户定标，不要省掉显式参数。Antigravity 在其实际可选模型中选最先进可用通用档（当前 Hydrogen 最高 `xhigh`；官方拒绝的旗标不传）；用户当轮明确指定其他模型／档位时服从并报告实际配置，不可用不得谎称已切。
 - **工具表见[本指南](../SKILL.md) PTC banner**。常用：`codex_consult`、`codex_continue`、`codex_wait`、`antigravity_consult`；按需：`codex_interject` 仅向当前活动 Codex 回合下一模型往返注入纠偏，不是取消或新开 ORC模式入口；`codex_get` 非阻塞取结果；`codex_cancel` 只取消当前会话拥有的活动 Codex 回合并等待真实终态；`codex_status` 只读诊断。参数只传约定字段与文本，工具不接收原始 shell、argv、env、cwd。
-- **终态与错误**：`accepted` 不是完成，等待 `succeeded` 与非空可见输出；失败、取消、超时、空回答分开处理。Codex／Antigravity 原生工具权限由各自 Harness 管理，不等于 DSH 授权；插件宿主保护美国节点和会话许可，遇到 `ADV_DISABLED`、`NETWORK_GUARD_FAILED` 或工具不可用如实报告，不绕过或换会话。不要在本卷之外臆造工具名，以现场目录与授权为准。
+- **出口与服务可用性只显示，不设闸门**：`adv_ip_check` 是 OPE 手动只读检测；终端徽标每 15 秒只读显示。仅当实际归属地是 ChatGPT 与 Gemini 都不提供服务的已确认地区时标红；单方不可用只注明哪一方不可用，非美国但可用不标红，来源不足／矛盾／失败是灰色暂不可判定。任何结果都不阻断 Codex／Antigravity、额度、指纹或切换节点。
+- **节点由 agent 自主操作**：需要看或改 Clash 时，OPE 可自由调用 `adv_clash_nodes` 查看当前节点与候选，再调用 `adv_clash_select({node})` 选择任一列出的名称；没有美国策略、自动切换、轮换、自动重试或回退。插件不会在 CLI 或额度启动前自动操作节点，也不要声称它仍提供美国闸门。
+- **额度刷新时机**：额度自动更新只在成功的 CLI 回复实际进入你的 DSH 工具上下文时触发（Antigravity 同步返回即交付；Codex 在首次 `codex_wait`／`codex_get` 取到成功且非空回复时）。失败、取消、重复读取、池化回收和侧边栏 10 秒只读磁盘轮询都不刷新。`codex_quota`／`antigravity_quota` 是你主动的额外交互查询，可按需刷新；侧边栏只展示磁盘中已有快照。
+- **终态与错误**：`accepted` 不是完成，等待 `succeeded` 与非空可见输出；失败、取消、超时、空回答分开处理。Codex／Antigravity 原生工具权限由各自 Harness 管理，不等于 DSH 授权。插件仍保护会话许可；遇到 `ADV_DISABLED` 或工具不可用如实报告，不绕过或换会话。不要在本卷之外臆造工具名，以现场目录与授权为准。
 
 ## 4. 首轮包：提高首答质量
 

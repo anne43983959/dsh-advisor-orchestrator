@@ -5,7 +5,7 @@ description: Advisor协作及 Orchestrator协作临时升格操作指南。Opera
 
 # Advisor协作及 Orchestrator协作临时升格操作指南
 
-> 契约版本：**2026-12-24.4**。本指南同时是共同共识、名词解释与索引：Operator、Advisor 与 Orchestrator 的全称、简称及协作模式先在第 1 章定义，后文统一使用简称。Operator 与 Advisor 首轮都读本文；双方共同规则只写在这里。附件只有四份，是 Operator／Advisor 各自常态读入的卷一与仅进入 ORC模式时按需读入的卷二，角色附件不得复写或改写本文。
+> 契约版本：**2026-12-24.5**。本指南同时是共同共识、名词解释与索引：Operator、Advisor 与 Orchestrator 的全称、简称及协作模式先在第 1 章定义，后文统一使用简称。Operator 与 Advisor 首轮都读本文；双方共同规则只写在这里。附件只有四份，是 Operator／Advisor 各自常态读入的卷一与仅进入 ORC模式时按需读入的卷二，角色附件不得复写或改写本文。
 >
 > Advisor 在首轮、新线程、ADV模式↔ORC模式切换或契约版本升级时，由宿主从本文件自动注入共同指南，并附当前模式对应的角色卷；Operator 加载本指南后还应常读自己的卷一，仅在进入 ORC模式时加读自己的卷二。
 

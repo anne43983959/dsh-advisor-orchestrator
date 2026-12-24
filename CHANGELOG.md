@@ -2,6 +2,15 @@
 
 本项目遵循语义化版本；`1.0.0` 起功能集合闭合并进入正式发布。以下为面向公开发布的变更摘要，更早的 `0.1.0-dev.N` 条目保留为开发史。
 
+## 2.0.0 — 撤销 IP 门控与自动切节点；额度仅随回复交付刷新，侧栏仅 10 秒只读磁盘（2026-12-24）
+
+- **撤销 IP 门控**：删除 `NetworkGuard`、`adv_ensure_us_node`、rotate、服务端 `_requireUsNode`、指纹前置、额度前置及创建运行时的自动守卫；Codex／Antigravity／指纹／官方额度 CLI 不再检查 IP 或 Clash 状态，任何 IP 结果都不阻断工具。
+- **显示与手动检测保留并改语义**：`lib/ip-check.js` 只观测三源实际外链归属，至少两个成功且一致即 ok；移除 Google／Gstatic 连通性门槛与 `external_probes`。按 2026-12-24 官方 ChatGPT／Gemini 区域名单返回 `services.chatgpt/gemini/available/partial`。只有两者都不提供服务的已确认归属（BY、CN、CU、IR、KP、RU、SY）标红；单方不可用不红并注明；非美国可用不红；失败／来源不足／矛盾为灰色暂不可判定。`isUS` 仅保留地理事实。
+- **节点只由 agent 主动操作**：`lib/network-guard.js` 改为纯 `lib/clash-control.js`，仅含控制器读写。新工具 `adv_clash_nodes`（当前节点与候选）与 `adv_clash_select({node})`（显式选一个返回节点并回读）。无美国策略、无自动重试／轮换／回退；不受会话 ADV 开关限制，agent 可自由选择任一列出节点。工具总数 16，移除旧门控工具。
+- **额度自动刷新收窄**：`AdvisorService.onReplyDelivered` 仅在成功、非空回复实际进入 DSH 工具上下文时每 invocation 触发一次；Antigravity 同步返回触发，Codex 首次 `codex_wait`／`codex_get` 取到成功回复触发。失败、取消、空输出、重复读取、池化 CLI 回收、宿主退出、HTTP 轮询均不自动刷新。`codex_quota`／`antigravity_quota` 作为 agent 显式查询仍可按需更新。
+- **侧边栏只读磁盘**：移除挂载时强制刷新、30 秒 POST 与对 `/display` 附带 quota 的接收；仅保留专用每 10 秒 GET `/quota`，每轮直接 `readPersistedSnapshot()` 读盘，不启动 CLI、不写盘、不改内存。`POST /quota` 返回 405。
+- **指南与文档**：技能契约 2026-12-24.5，Operator 卷一工具与终态章更新为新策略；README、全局／工作区指令与台账同步。验证：`npm run check` 通过，`npm test` 62/62（主42、其余20）；新宿主代码需重启加载。
+
 ## 1.0.0 — 首个正式版：完整 Advisor／Orchestrator 功能集合与发布面清理（2026-12-24）
 
 - 将 Advisor／Orchestrator 插件从开发预览序列收口为 **1.0.0**：只读右栏终端、双后端 Advisor、服务端权限与工具锁、主回合 CLI 槽位与回收、优雅退出、OPE 待命闸门、官方账户余量、实际外链出口闸门、四份角色卷与共同指南均为发布内建功能。
