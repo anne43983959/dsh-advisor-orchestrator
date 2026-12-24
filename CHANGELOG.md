@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本；`1.0.0` 起功能集合闭合并进入正式发布。以下为面向公开发布的变更摘要，更早的 `0.1.0-dev.N` 条目保留为开发史。
 
+## 2.1.4 — 修复过度到期门控：交付回复与手动刷新必须强制更新（2026-12-24）
+
+- 现场根因：磁盘快照 fetched 07:28Z，Codex 5h reset 12:28Z，当前08:11Z，2.1.3把尚未到重置时间当作额度缓存有效而拒绝查询，导致手动↻和已交付ADV回复都不刷新。周期内已用额度会变化，重置时间只可作倒计时，不可阻止刷新。
+- 修复：新增 QuotaMonitor.refreshProviders(force)逐provider强制；Codex成功回复只强制刷新Codex，Antigravity只强制Agy；手动↻强制刷新两个provider；codex_quota/antigravity_quota只强制刷新自身provider。保留逐provider inFlight、冷启动独立查询、合并落盘、不可用如实覆盖。refreshIfDue保留为诊断API，生产不再调用。
+- 新回归quota production triggers：两侧重置均在未来时Codex回复只增Codex计数、Agy回复只增Agy、手动双侧均增并写回最新百分比。npm run check通过；npm test66/66（主46、其余20）。
+
 ## 2.1.3 — 逐 provider 到期隔离与启动源审计（2026-12-24）
 
 - 整体审计所有 child_process 使用点后修复残留过度启动：此前任一 provider 到期会一起查询两个额度 CLI。现在 `QuotaMonitor._providerDue` / `_runDue` 逐 provider 判断，仅调用真正到期的 queryCodex 或 queryAgy，另一方原样沿用已保存快照不启动进程。

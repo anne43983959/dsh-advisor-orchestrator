@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、实际外链服务可用性显示、agent 自主 Clash 节点操作与会话级许可控制。
 
-> 当前正式版本：`2.1.3`（Windows 优先；移除 IP 门控与自动切换节点，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前正式版本：`2.1.4`（Windows 优先；移除 IP 门控与自动切换节点，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
 ## 功能总览
@@ -88,7 +88,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 ### 右侧 Advisor 终端
 
-- **只读回放、无 CLI 生命周期所有权**：右侧边栏从 `/display` 重建本地日志，打开／关闭／切换／卸载与定时器不会启动、保留、续期或终止 Advisor CLI。唯一额外的自动面板轮询是专用 `/quota` 每 **10 秒**发一次只读 GET，直接读取磁盘保存的快照；不使用 `/display` 附带的 quota，自动轮询不发 POST、不触发 `QuotaMonitor.refresh`、额度 CLI、写盘或修改内存缓存。用户点击紧跟周额度的 `↻` 符号时才显式 POST `{action:'refresh',reason:'manual-refresh'}`；是否真正查询由磁盘快照的重置时间决定：未到期直接返回持久化快照 `{refreshed:false,not_due:true}`，不启 CLI；到期才查询并写盘，按钮刷新中禁用旋转。若新周期官方暂不可用，将不可用状态、空窗口与 `resets_at:null` 如实写盘，不沿用旧成功值。
+- **只读回放、无 CLI 生命周期所有权**：右侧边栏从 `/display` 重建本地日志，打开／关闭／切换／卸载与定时器不会启动、保留、续期或终止 Advisor CLI。唯一额外的自动面板轮询是专用 `/quota` 每 **10 秒**发一次只读 GET，直接读取磁盘保存的快照；不使用 `/display` 附带的 quota，自动轮询不发 POST、不触发 `QuotaMonitor.refresh`、额度 CLI、写盘或修改内存缓存。用户点击紧跟周额度的 `↻` 符号时显式 POST `{action:'refresh',reason:'manual-refresh'}`，**始终强制刷新两个 provider**（不受保存的重置时间阻止），查询后原子写盘，按钮刷新中禁用旋转。若官方暂不可用，将不可用状态、空窗口与 `resets_at:null` 如实写盘，不沿用旧成功值。
 - 顶部按钮在 Codex／Antigravity 两个只读视图间切换；停止按钮常驻，仅当前视图对应后端有运行中的 Advisor 回合时可用。空闲时保留按钮并淡化。
 - CLI 的启动、空闲保留与终止完全由宿主工具回合和外部 Harness 决定，不随页面状态变化。运行期间可见事件按约 `120ms` 节流增量写入本地日志；页面每 `600ms` 读取已落盘记录，因此允许延迟，重开页面可回放已完成回合与已落盘的运行中输出。
 - 状态栏只显示 CLI 空闲／运行中、完整 Advisor 会话 ID、回合状态与模型；不再显示临时运行、持久运行、租约数或回收状态。`停止本轮` 是用户显式取消当前回合的控制，不是页面生命周期钩子。
@@ -100,7 +100,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 - 每条只显示当前终端视图对应的 CLI：Codex 视图显示 Codex，Antigravity 视图显示 Antigravity。
 - `5 小时`与`周`各一条进度条；填充宽度等于剩余百分比，余量越多越满。Antigravity 缺失的 5 小时窗口显示空条与 `—`，底层保持 `null`。
 - **余量行布局（2.1.1）**：整行为自然从左到右的内联流，不使用 flex 分栏、固定标签列或自动伸缩。标题、文字按固有宽度排列；5 小时与周进度条各为固定 **200px** 图形，中间插入 **32px** 透明定宽占位，标题后与刷新按钮前各 **12px** 透明占位；百分比紧跟条尾仅 3px，`↻` 紧跟周百分比。整行不换行，极端窄宽仅横向滚动。悬停任一进度条时按渲染当刻的 `Date.now()` 与磁盘持久化的 `resets_at` 计算一次预计倒计时，不设定时器动态刷新。精确到分钟并向上取整：有天数时写「预计 X天Y小时Z分后重置」，无天数时省略天写「预计 Y小时Z分后重置」，不足一小时写「预计 Z分后重置」；已到或超过重置时间显示「已到重置时间」，缺失或无效如实显示「重置时间未知」。
-- 快照全局共享：唯一自动刷新时机是成功的 Codex／Antigravity CLI 回复实际返回进入 DSH 工具上下文时（每个 invocation 首次交付一次）；Antigravity 同步返回时即交付，Codex 在 `codex_wait`／`codex_get` 首次取得已成功且有非空最终输出的回复时交付。失败、取消、空输出、重复读取同一条回复、池化 CLI 回收和宿主退出均不自动刷新。`codex_quota`／`antigravity_quota` 是 agent 显式查询，同样受到期规则约束。侧边栏每 10 秒 GET `/quota` 只读磁盘快照，不刷新。**逐 provider 到期规则**同时约束回复交付自动刷新、手动 `↻` 与 agent 额度查询：Codex 回复只检查并可能刷新 Codex，Antigravity 回复只检查并可能刷新 Antigravity；手动刷新分别检查两个 provider，只启动真正到期的那一侧；`codex_quota`／`antigravity_quota` 只处理各自 provider。磁盘快照没有任何可信重置时间（无快照、任一 provider 不可用、时间无效）或当前系统时间**严格超过**已保存最早 `resets_at` 才请求新额度；未超过（含恰好相等）直接返回已保存快照，重载后仍有效。新周期若尚无首条消息，官方可能尚未给出窗口；此时如实持久化 `unavailable`、百分比 `null`、`resets_at:null`，下次触发继续视为待更新，不展示上周期余额。
+- 快照全局共享：唯一自动刷新时机是成功的 Codex／Antigravity CLI 回复实际返回进入 DSH 工具上下文时（每个 invocation 首次交付一次）；Antigravity 同步返回时即交付，Codex 在 `codex_wait`／`codex_get` 首次取得已成功且有非空最终输出的回复时交付。失败、取消、空输出、重复读取同一条回复、池化 CLI 回收和宿主退出均不自动刷新。`codex_quota`／`antigravity_quota` 是 agent 显式查询，同样受到期规则约束。侧边栏每 10 秒 GET `/quota` 只读磁盘快照，不刷新。**刷新范围**：回复交付自动刷新只处理回复对应 provider，Codex 回复刷新 Codex、Antigravity 回复刷新 Antigravity；手动 `↻` 强制刷新两个 provider；`codex_quota`／`antigravity_quota` 只强制刷新各自 provider。重置时间是周期窗口边界，只用于 UI 预计倒计时，不再作为回复或手动刷新的门槛；周期内已用百分比变化必须能及时更新。各入口仍只启动被允许的 provider，不连带拉起另一侧。新周期若尚无首条消息，官方可能尚未给出窗口；此时如实持久化 `unavailable`、百分比 `null`、`resets_at:null`，下次触发继续视为待更新，不展示上周期余额。
 
 ### 可点击 IP 自检徽标（只显示与手动检测）
 
@@ -188,7 +188,7 @@ adv_clash_select({node}) ──▶ Clash API 选择这唯一节点 ──▶ 回
 | `GET /control[?sessionId=…]` | 兼容诊断接口：返回宿主内存状态与旧视图租约摘要；不返回隐藏推理或凭据，侧边栏不使用 |
 | `POST /control` | `{action:'cancel-current',sessionId}` 是侧边栏唯一显式控制（停止本轮）；旧 `acquire`/`heartbeat`/`release` 仅为兼容保留，不再由客户端调用，也不控制 CLI 生命周期 |
 | `GET /quota` | 直接读取磁盘保存的余量快照；不触发刷新，不启动 CLI，不改内存或磁盘；无快照时返回 unavailable |
-| `POST /quota {action:'refresh',reason:'manual-refresh'}` | 仅供点击刷新符号；仅在到期或无可信快照时查询并写盘，未到期返回 `refreshed:false,not_due:true` 与磁盘快照。自动轮询、`sidebar-poll` 或其他 reason 返回 400 |
+| `POST /quota {action:'refresh',reason:'manual-refresh'}` | 仅供点击刷新符号；始终强制查询两个 provider 并写盘后返回新快照。自动轮询、`sidebar-poll` 或其他 reason 返回 400 |
 | `GET /ip-check` | 读取实际外链出口归属检测（成功 10 秒／失败 3 秒缓存），并附带排除自有额度探针后的动态 `cli_state`／`cli_running` 启动态 |
 | `POST /ip-check {action:'refresh'}` | 绕过缓存强制检测，供徽标点击 |
 | `GET /activity?sessionId=…` | 返回全局 app／CLI Harness／Advisor 活跃状态、计数细目及当前会话 `allowAdv`；无 `sessionId` 时不带会话许可 |
@@ -247,13 +247,13 @@ npm run check       # 所有 lib 与测试脚本的 Node 语法检查
 npm test            # Node 内置测试运行器，离线 mock；2026-12-24 dev34 复测：`tests/run-tests.mjs` 41/41、`node --test` 三文件 20/20，共 61 项通过
 ```
 
-离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、模型档位与线程映射、隐藏 reasoning 隔离、typed journal 持久化、多会话隔离、取消停止续聊、余量解析、持久化、仅对应provider回复交付且自身重置到期才触发、逐provider到期隔离不额外启动未到期一侧、失败取消重复读取回收均不刷新、侧栏每10秒只读磁盘 GET 且 display 不覆盖额度、自动轮询不发 POST、点击↻且到期才显式更新并写盘、自然内联流固定200px进度条/透明定宽分隔/悬停预计倒计时、工具16项与仅 agent 显式 Clash 操作、自由选非美国节点、无策略重试回退、实际外链多源归属、ChatGPT／Gemini 地区分类、单方不可用不红、双方不可用才红、失败灰色不阻断、指南同源注入与四份角色卷、额度探针PID排除、权限与会话隔离、客户端文案。
+离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、模型档位与线程映射、隐藏 reasoning 隔离、typed journal 持久化、多会话隔离、取消停止续聊、余量解析、持久化、仅对应provider回复交付强制刷新该provider、手动↻强制刷新双侧、未到期另一侧不被回复连带启动、逐provider并发隔离、失败取消重复读取回收均不刷新、侧栏每10秒只读磁盘 GET 且 display 不覆盖额度、自动轮询不发 POST、点击↻立即强制更新并写盘、自然内联流固定200px进度条/透明定宽分隔/悬停预计倒计时、工具16项与仅 agent 显式 Clash 操作、自由选非美国节点、无策略重试回退、实际外链多源归属、ChatGPT／Gemini 地区分类、单方不可用不红、双方不可用才红、失败灰色不阻断、指南同源注入与四份角色卷、额度探针PID排除、权限与会话隔离、客户端文案。
 
 `tests/live-*.mjs` 为 opt-in 真实 CLI 测试，会消耗真实账号额度并访问外部 Harness，不属于 `npm test`。运行前自行审查参数与隔离工作区；插件不会替你选择或校验节点。
 
 ## 已知限制
 
-- 版本为 `2.1.3`：无 IP 门控、agent 自主节点、回复交付且逐 provider 到期的额度刷新、手动↻及严格到期不可用如实持久化；余量行自然内联，两条固定200px等长进度条与透明定宽分隔，悬停按当前时间显示预计重置倒计时。当前为审计加固后的正式版本。
+- 版本为 `2.1.4`：纠正 2.1.3 的过度到期门控。已交付 ADV 回复强制刷新对应 provider；手动↻强制刷新双侧；显式额度工具强制刷新自身 provider。重置时间只用于悬停倒计时，不再阻止周期内百分比更新。
 - Windows 为主要实测平台；进程活跃检测与进程树取消依赖 Windows 工具。其他系统未作为公开支持目标；在其他系统上进程检测按不确定处理（偏亮），不使用 Clash 控制器的功能全部正常工作；只有 agent 主动调用节点工具时需要控制器可访问。
 - Clash 集成按 Clash Verge 默认运行时布局实现，组名与 API 位置可覆盖；控制器 secret 来源或控制 API 不同的其他 Clash 客户端尚未验证。
 - Antigravity 通道是每轮官方 `agy --print` 的一次性进程，当前无中途 steer；超时或取消会终止本插件拥有的子进程。
