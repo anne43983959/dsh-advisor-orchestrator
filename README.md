@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、出口 IP／Clash 美国节点保护与会话级许可控制。
 
-> 当前候选版本：`0.1.0-dev.34`（Windows 优先的开发预览；隔离验证通过，待在用户确认的生产合并/重启后生效）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前候选版本：`0.1.0-dev.35`（Windows 优先的开发预览；隔离验证通过，待在用户确认的生产合并/重启后生效）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
 ## 功能总览
@@ -11,9 +11,9 @@ DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续
 - **模型与写作路由**：`antigravity_consult` 默认 `advice` 使用当前高性能档 `gemini-4-hydrogen-xhigh`；`writing` 按需优先 `gemini-helium-xhigh`。Codex 可在首次咨询时选择 `model` 与 `reasoning_effort`，`fresh:true` 新建原生线程并替换该 DSH 会话的映射。具体型号以当前官方 CLI 可用列表为准。
 - **会话隔离**：每个 DSH 会话拥有独立的逻辑线程映射、运行中 invocation、可见输出缓存、本地持久日志与许可开关；工具不能读取或控制其他 DSH 会话的 Advisor。
 - **右侧只读 Advisor 终端**：原生右侧边栏标签，只作为本地会话日志的显示 UI，与 CLI 生命周期解耦；可切换 Codex／Antigravity 视图，从增量落盘的本地会话记录重建可见交互历史、运行阶段、工具进度与最终回复，允许轮询与落盘延迟；不输出隐藏推理，不冒充 OS PTY。
-- **OPE／ADV 协作指南与两卷模式（dev.34）**：`SKILL.md` 标题《Advisor协作及 Orchestrator协作临时升格操作指南》，同时承载 OPE／ADV 共同共识、PTC 自动装载 banner 与四卷索引。附件严格为四份角色增量：OPE 卷一常态（OODA、工具与模型路由、首轮／增量模板、质量）、OPE 卷二仅升格时读、ADV 卷一常态、ADV 卷二仅升格时读。宿主首轮／新线程／模式切换／契约升级时自动注入 `SKILL.md` 加当前模式对应的 ADV 卷（普通=ADV卷一，升格=ADV卷二）；健康续聊仅短模式前缀与增量，不重发规则、背景或历史。
-- **持久账户余量**：Codex／Antigravity 各两条进度条（5 小时、周），填充宽度＝官方剩余百分比；余量快照原子写盘并由所有实例共享。侧边栏打开即强制刷新、此后每 30 秒再次强制刷新并更新显示；宿主另在 Advisor 回合结束与池化 CLI 于主回合末确认回收后主动强制刷新，旧缓存响应不会覆盖较新的成功快照。
-- **出口自检与安全切点**：终端按钮栏提供可点击 IP 自检徽标；所有外部 Codex／Antigravity CLI 启动前自动检查 Clash 选中节点与公网出口，不是美国节点先切到可用美国节点，失败关闭。
+- **Advisor／Orchestrator 协作指南与四份角色卷（dev.35）**：`SKILL.md` 第 1 章同时是名词解释，先定义 Operator（缩写 OPE）、Advisor（缩写 ADV）、Orchestrator（缩写 ORC）与 DeepSeek Harness（DSH），正文之后统一用缩写；所有标题保持角色全称。协作模式只写 **ADV模式**（OPE 自己分析、执行、写最终回复，ADV 给建议）或 **ORC模式**（用户要求或同意后临时升格，ADV 成为 ORC，直接分析原文并亲写最终回复，OPE 透明转发与回执）。宿主首轮／新线程／模式切换／契约升级自动注入共同指南加当前模式 ADV 卷；续聊仅带 `模式=ADV模式`／`模式=ORC模式` 短前缀与增量，不重发规则或历史。附件严格四份：Operator／Advisor 各卷一常态、卷二仅 ORC模式按需。
+- **持久账户余量**：Codex／Antigravity 各两条进度条（5 小时、周），填充宽度＝官方剩余百分比；余量快照原子写盘并由所有实例共享。侧边栏打开即强制刷新、此后每 30 秒再次强制刷新；宿主另在 Advisor 回合结束与池化 CLI 确认回收后刷新。这些官方额度查询会短时启动 `codex`／`agy` 子进程，但宿主按 PID 把它们排除在 Advisor CLI 活跃计数与指示灯之外，不把插件自己的探针误报为真实 CLI。
+- **出口自检与安全切点**：终端按钮栏提供可点击 IP 自检徽标。判定只信当前真实外链观测：三个独立外部 IP 归属服务须至少两个成功且国家一致，并至少一个 Google／Gstatic `generate_204` 连通；不把 Clash 节点名称、分组或选中项当作美国证据。只有外链不满足美国或显式轮换时才调用 Clash 切换，逐节点实测归属，失败关闭。
 - **Composer `Advisor CLI` 胶囊**：显示全局是否存在活跃的 Codex／Antigravity app、CLI Harness 或 Advisor 回合；同时可点击切换当前 DSH 会话是否允许使用 ADV，状态持久化并锁定对应工具。
 - **主回合级 CLI 槽位（dev.31）**：每个 DSH 会话每 provider 唯一进程；同一主回合内复用、轮末空闲立即回收，忙碌延迟到空闲或超时强清；取消/错误传播给在途工作，回收无法确认时阻断下一代。每次确认回收成功后强制刷新一次官方余量；宿主退出清理不触发额度 CLI。
 - **升格 OPE 待命闸门（dev.31）**：对升格会话，在 ORC 最终回复未取得/未转发、自有 Advisor 或原生后台任务/子代理未清时延迟自然收尾；事件驱动、不轮询，可与用户 steering/取消交互。无法撤回已提前显示的终结文本，只能保持回合并追加纠正提示。
@@ -28,7 +28,7 @@ DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续
 | Node.js | `>=22` |
 | Codex | 已安装并登录的官方桌面 Codex；插件每次 spawn 动态选择 `%ProgramFiles%\WindowsApps\OpenAI.Codex_*\app\resources\codex.exe` 最高版本，默认配置目录 `~/.codex`；显式 `codexExecutable` 仅作高级覆盖 |
 | Antigravity | 官方 `agy.exe`（默认 `%LOCALAPPDATA%/agy/bin/agy.exe`）及可用的官方账号 |
-| 网络保护 | Windows 上运行中的 Clash Verge，控制器默认 `http://127.0.0.1:9097`，选择器默认 `🔰 选择节点`，其中至少有一个明确命名的美国节点 |
+| 网络保护 | Windows 上运行中的 Clash Verge，控制器默认 `http://127.0.0.1:9097`，选择器默认 `🔰 选择节点`，只要控制器与选择器中存在可切换候选；节点名称只用于优先排序，不作为美国证据 |
 
 CLI 的登录、计费、原生权限和账号配置由各自官方客户端管理；本插件不复制、也不读取其凭据文件。
 
@@ -78,8 +78,8 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 | --- | --- | --- |
 | `codex_quota` | 无 | 先实际刷新官方 Codex 余量并写盘，再返回 Codex 的 5 小时／周剩余百分比、重置时间与 plan；缺失窗口为 `null`。不发送模型 prompt。 |
 | `antigravity_quota` | 无 | 先实际刷新官方 `agy usage --json` 余量并写盘，再返回 Antigravity 的对应窗口；当前部分档位只有周额度，5 小时为 `null`。 |
-| `adv_ip_check` | 无 | 每次强制检查当前公网出口国家，返回 `{ok,country,isUS,source,checked_at}`；仅国家代码为 `US` 时 `isUS:true`。只读，不切节点。 |
-| `adv_ensure_us_node` | 可选 `rotate:boolean` | 调起外部 CLI 前的强制闸门：验证 Clash 选中节点明确为美国且公网出口为 US；不满足则切到可用美国节点、回读并复验。`rotate:true` 用于失败重试时从当前美国节点切到另一个可用美国节点。失败关闭。 |
+| `adv_ip_check` | 无 | 每次强制观测实际外链出口，返回 `ok/country/isUS/source/checked_at` 以及各 `attributions`、`external_probes`。至少两个独立来源一致且外链连通才 `ok:true`；`isUS:true` 还要求共识国家为 `US`。只读，不切节点。 |
+| `adv_ensure_us_node` | 可选 `rotate:boolean` | 调起外部 CLI 前的强制闸门：先看实际外链归属，已是 US 且不轮换就直接通过，不依赖 Clash 名称或控制器可用性；非 US 或 `rotate:true` 时才调用 Clash，按“名称疑似美国优先、其余节点随后”的次序逐个切换并重新实测，只有实际 US 才通过，失败关闭。 |
 
 所有工具严格验证有限参数：未知键、控制字符、非法枚举、越界 ID／数字或非文本 prompt 都会被拒绝。共享能力使用 `adv_` 前缀，后端专属能力分别使用 `codex_`、`antigravity_` 前缀。同一 DSH 会话同一时刻只允许一个运行中的 Advisor 回合；并发调用返回 `ADVISOR_BUSY`。
 
@@ -102,7 +102,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 ### 可点击 IP 自检徽标
 
-- 位于终端控制栏「切换到…终端」按钮**左侧**，与按钮同风格。点击后先显示检测中，再强制重新查询当前公网出口；每 15 秒也自动重检，宿主缓存 10 秒。
+- 位于终端控制栏「切换到…终端」按钮**左侧**，与按钮同风格。点击后先显示检测中，再强制重新观测实际外链出口归属；每 15 秒也自动重检，成功缓存 10 秒、失败仅缓存 3 秒。
 
 | 状态 | 显示 |
 | --- | --- |
@@ -118,7 +118,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 胶囊动态注册到原生 `conversation.input.left` 列表槽，位于同槽的权限行小齿轮右侧。它同时表达两个独立维度：
 
-1. **全局活跃颜色**：`Codex`／`Antigravity` 桌面 app、CLI Harness 进程（含空闲持久进程）或任意 DSH 会话的活跃 Advisor 回合，只要任一存在即显示**浅蓝底纹＋浅蓝字**；全部不存在显示**灰底＋白字**。检测失败按活跃处理，不把未知状态误报成可安全切点。
+1. **全局活跃颜色**：`Codex`／`Antigravity` 桌面 app、CLI Harness 进程（含空闲持久进程）或任意 DSH 会话的活跃 Advisor 回合，只要任一存在即显示**浅蓝底纹＋浅蓝字**；全部不存在显示**灰底＋白字**。插件自有的短命官方额度探针按已登记 PID 排除；真实 Codex／Agy 进程和真实 Advisor 回合仍计入，检测失败按活跃处理。
 2. **当前会话许可边框**：默认允许本会话使用 ADV，显示与文字同色的 `1px` 实线边框；鼠标悬停气泡为「允许当前会话使用ADV」。点击后边框消失、`aria-pressed=false`，表示禁用当前会话；再次点击恢复。
 
 胶囊显式设置 `height:32px; border-radius:16px; corner-shape:round`，圆角直径 `32px`＝高度，两端为标准半圆；这避免继承原生按钮的 `superellipse(1.5)` 导致两端偏方。
@@ -133,29 +133,34 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 一旦出现明显降智特征，OPE 应暂停继续调用该 ADV，不把可疑输出作为可靠结论执行、包装或冒充权威最终答复；除用户已有明确授权外，不静默切换到其他后端。OPE 必须如实告诉用户观察到哪些具体特征、判断依据与不确定性、受影响的后端／会话、哪些结果未验证、已经暂停的动作、仍有效的进展和剩余任务。该规则是技能层的质量行为约束，不是模型能力的自动检测或硬编码开关；是否恢复使用或调整持久会话许可由用户决定。
 
-详情见随包技能[操作指南](assets/advisor-orchestrator-modes/SKILL.md)第 9 节、[OPE 卷一](assets/advisor-orchestrator-modes/references/operator-vol1-advisor.md)第 6 节与[ADV 卷二](assets/advisor-orchestrator-modes/references/orchestrator.md)第 5 节；共同内容只在指南维护，四份附件仅作 OPE／ADV 各自增量。
+详情见随包技能[操作指南](assets/advisor-orchestrator-modes/SKILL.md)第 9 节、[Operator 卷一](assets/advisor-orchestrator-modes/references/operator-vol1-advisor.md)第 6 节与[Advisor 卷二](assets/advisor-orchestrator-modes/references/orchestrator.md)第 5 节；共同内容只在指南维护，四份附件仅作 Operator／Advisor 各自增量。
 
 ## 美国节点强制前置
 
 所有会启动外部 Codex／Antigravity CLI 的路径在 spawn 前自动调用同一个 `NetworkGuard.ensureUS`：Consult／Continue／Antigravity 回合，以及额度查询 CLI 探测。Operator 也可直接调用 `adv_ensure_us_node` 预检或重试轮换。
 
 ```text
-当前 Clash 选中节点是否明确为美国节点？
-        否 ──▶ 从该选择器可用节点中选美国节点
-                 ──▶ 本地控制 API 切换 ──▶ 回读选中值
-是                              │
-│                               ▼
-└────────▶ 强制公网出口自检 isUS:true？
-                         是 ──▶ 允许启动 CLI
-                         否 ──▶ 尝试下一个美国节点；全失败则拒绝启动
+强制实际外链出口观测：三个公网 IP 归属来源 + Google／Gstatic 连通性
+         │
+         ├─ 至少两个来源成功、国家一致、外链连通，且共识为 US ──▶ 允许启动 CLI（不读 Clash 配置）
+         │
+         └─ 非 US／证据不足／失败，或调用方要求 rotate:true
+                  ▼
+           读取 Clash 选择器（仅此时需要控制器）
+                  ▼
+           按“名称疑似美国优先”遍历其余可切换候选
+                  ▼
+           Clash API 切换 ──▶ 回读选中值 ──▶ settle 后强制重新实测外链
+                  ├─ 实际归属 ok:true 且 isUS:true ──▶ 允许启动 CLI
+                  └─ 全部失败 ──▶ 拒绝启动 CLI（失败关闭）
 ```
 
-- 验证同时要求**节点身份**与**实际出口**：只改节点名不够，必须强制 `IpCheckMonitor.check(true)` 返回 `isUS:true`。
-- 当前节点非美国，或看似美国但出口未确认时，切换到美国候选、轮询控制器回读、等待生效后复验；均失败返回 `ok:false`，宿主抛出 `NETWORK_GUARD_FAILED`，不 spawn CLI。
-- CLI 重试失败时允许调用 `adv_ensure_us_node({rotate:true})`：若当前已在已验证美国节点，则环形切到下一个可用美国节点并复验出口 US，返回 `rotated:true` 后由 Operator 重新发起失败的那轮尝试。没有其他美国候选或复验失败时停止，绝不降级到非美国节点。
-- 切换只调用 Clash Verge 本机控制 API，不写 Clash 配置、不需要 UAC。控制器 secret 仅从 Clash Verge 运行时配置读入进程内存并在请求中发送，不写盘、不入日志、不返回给调用方。
-- 控制器不可用、没有美国候选或出口查询失败均按失败关闭处理；若环境没有 Clash Verge，请勿启用依赖 CLI 调用的 Advisor 工作流。
-
+- 判定只认**实际外链观测**：三个独立归属来源须至少两个成功且一致，并至少一个 Google／Gstatic `generate_204` 返回 204。Clash 节点名、选中项、规则或配置都不作为美国证明。
+- 已是实际 US 且不轮换时直接通过；即使 Clash 控制器不可用或节点名不含 US，也不影响通过。
+- 非 US 或需要轮换时才调用 Clash：优先尝试疑似美国名，但也会尝试其余非特殊节点，因为名称可能失真。每次切换都回读选中值并重新实测；全部失败返回 `ok:false`，宿主抛出 `NETWORK_GUARD_FAILED`，不 spawn CLI。
+- `rotate:true` 用于失败重试时主动寻找另一个实测 US 的节点，不把当前节点自身当作轮换成功；没有其他候选或均失败则停止，不以“非美国但可用”放行。
+- 切换只调用 Clash Verge 本机控制 API，不写 Clash 配置、不需要 UAC。控制器 secret 仅在需要控制器时从运行时配置读入进程内存，不写盘、不入日志、不返回给调用方。
+- 证据边界：外链回显反映本机到这些公网服务的真实出口，能揭穿“美国名假节点”和“非美国名但实际 US”；它不是对每个目标域名的逐域抓包。Google／Gstatic 连通性是额外实测门槛，不把 HTTP 204 或 Clash 配置本身冒充地理位置。
 | 环境变量 | 默认值／用途 |
 | --- | --- |
 | `DSH_ADVISOR_CLASH_API` | `http://127.0.0.1:9097` |
@@ -186,7 +191,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 | `POST /control` | `{action:'cancel-current',sessionId}` 是侧边栏唯一显式控制（停止本轮）；旧 `acquire`/`heartbeat`/`release` 仅为兼容保留，不再由客户端调用，也不控制 CLI 生命周期 |
 | `GET /quota` | 只读缓存／持久余量快照，绝不启动或刷新额度 CLI；无快照时返回 unavailable |
 | `POST /quota {action:'refresh',reason?:'sidebar-poll'}` | 绕过 TTL 强制刷新受美国节点保护的额度 CLI，返回新快照供侧边栏更新；挂载及每 30 秒自动调用，也可显式手动调用 |
-| `GET /ip-check` | 读取当前公网出口国家检测（10 秒缓存），并附带动态 `cli_state`／`cli_running` 启动态 |
+| `GET /ip-check` | 读取实际外链出口归属检测（成功 10 秒／失败 3 秒缓存），并附带排除自有额度探针后的动态 `cli_state`／`cli_running` 启动态 |
 | `POST /ip-check {action:'refresh'}` | 绕过缓存强制检测，供徽标点击 |
 | `GET /activity?sessionId=…` | 返回全局 app／CLI Harness／Advisor 活跃状态、计数细目及当前会话 `allowAdv`；无 `sessionId` 时不带会话许可 |
 | `GET /session-policy?sessionId=…` | 读取指定 DSH 会话的持久许可 |
@@ -207,8 +212,8 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 | `lib/state-store.js` | 原子 JSON 会话存储 |
 | `lib/terminal-leases.js` | 旧版 `/control` 视图租约状态机，仅为兼容保留；侧边栏、显示接口与 CLI 生命周期均不使用 |
 | `lib/quota.js` | 官方余量解析、查询、持久化快照、触发去重与 CLI 前置 |
-| `lib/ip-check.js` | 公网出口国家检测、来源回退与缓存 |
-| `lib/network-guard.js` | Clash Verge 控制器、节点识别、切换回读、出口复验、失败关闭与轮换 |
+| `lib/ip-check.js` | 多源实际外链 IP 归属、Google／Gstatic 连通性、共识判定与缓存 |
+| `lib/network-guard.js` | 实测外链决定闸门；Clash 仅负责候选切换、回读与重试验证 |
 | `lib/harness-activity.js` | Windows 进程镜像识别、全局活跃并集、失败关闭与状态缓存 |
 | `lib/session-policy.js` | 每 DSH 会话许可的原子磁盘存储 |
 | `lib/skill.js`／`assets/advisor-orchestrator-modes/` | 随包提供的 `advisor-orchestrator-modes` 技能与附件回退；home 已装同名技能时让位 |
@@ -244,14 +249,14 @@ npm run check       # 所有 lib 与测试脚本的 Node 语法检查
 npm test            # Node 内置测试运行器，离线 mock；2026-12-24 dev34 复测：`tests/run-tests.mjs` 41/41、`node --test` 三文件 20/20，共 61 项通过
 ```
 
-离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、默认模型与显式模型／fresh 映射、Codex app-server JSON-RPC 与 `turn/steer`、隐藏 reasoning 隔离、typed journal 持久化与重载、流式运行期间 Codex／Antigravity 节点增量写入本地日志、仅凭磁盘快照重建显示且不触碰租约或额度刷新、旧租约兼容状态机、多会话隔离、真实经 mock 的取消、停止和续聊、余量解析／持久化／触发去重／CLI前置、侧栏每30秒POST强制刷新与旧缓存防覆盖、池化CLI确认回收后按provider强制刷新及退出清理不启动额度CLI、指南同源注入与当前模式角色卷附加、首轮失败重试、两后端普通／升格模式切换后仅初始化一次与增量续聊短包装、单指南＋四附件约束／PTC自动装载区块位置与格式／链接完整性、IP 检测回退与缓存、Clash 非美国→美国切换与轮换失败关闭、全局 app／CLI 活跃分类与 Advisor 回合并集、策略磁盘持久化与工具锁、客户端槽顺序／颜色／边框／提示文案。
+离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、默认模型与显式模型／fresh 映射、Codex app-server JSON-RPC 与 `turn/steer`、隐藏 reasoning 隔离、typed journal 持久化与重载、流式运行期间 Codex／Antigravity 节点增量写入本地日志、仅凭磁盘快照重建显示且不触碰租约或额度刷新、旧租约兼容状态机、多会话隔离、真实经 mock 的取消、停止和续聊、余量解析／持久化／触发去重／CLI前置、侧栏每30秒POST强制刷新与旧缓存防覆盖、池化CLI确认回收后按provider强制刷新及退出清理不启动额度CLI、指南同源注入与当前模式角色卷附加、首轮失败重试、两后端普通／升格模式切换后仅初始化一次与增量续聊短包装、单指南＋四附件约束／PTC自动装载区块位置与格式／链接完整性、实际外链多源共识／Google 连通／失败关闭与缓存、Clash 节点名非权威／假美国名失败／非美国名但实际 US 可用／轮换及控制器离线但实际 US 通过、全局 app／CLI 活跃分类与 Advisor 回合并集、自有额度探针 PID 从指示灯排除而真实 CLI／未知状态仍活跃、策略磁盘持久化与工具锁、客户端槽顺序／颜色／边框／提示文案。
 
 `tests/live-*.mjs` 为 opt-in 真实 CLI 测试，会消耗真实账号额度并访问外部 Harness，不属于 `npm test`。运行前自行审查参数、隔离工作区以及 Clash 美国节点状态。
 
 ## 已知限制
 
-- 版本仍是 `0.1.0-dev.34` 开发预览；工具契约、HTTP 响应字段、磁盘 schema 与 UI 细节可能继续调整，尚无稳定版兼容承诺。
-- Windows 为主要实测平台；进程活跃检测与进程树取消依赖 Windows 工具。其他系统未作为公开支持目标；在其他系统上进程检测按不确定处理（偏亮），Clash 美国节点前置仍会要求本机控制器可访问。
+- 版本仍是 `0.1.0-dev.35` 开发预览；工具契约、HTTP 响应字段、磁盘 schema 与 UI 细节可能继续调整，尚无稳定版兼容承诺。
+- Windows 为主要实测平台；进程活跃检测与进程树取消依赖 Windows 工具。其他系统未作为公开支持目标；在其他系统上进程检测按不确定处理（偏亮），外链实际出口为美国时闸门不依赖 Clash 控制器；需要切换或轮换时仍要求本机控制器可访问。
 - Clash 集成按 Clash Verge 默认运行时布局实现，组名与 API 位置可覆盖；控制器 secret 来源或控制 API 不同的其他 Clash 客户端尚未验证。
 - Antigravity 通道是每轮官方 `agy --print` 的一次性进程，当前无中途 steer；超时或取消会终止本插件拥有的子进程。
 - Codex app-server 的普通最终文本在 `item/completed` 时落为正式回复，不是逐 token 打字机；工具开始／完成和可见输出会及时进入只读终端。

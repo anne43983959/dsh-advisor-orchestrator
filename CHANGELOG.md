@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本意图；当前处于 `0.1.0-dev.N` 开发预览序列。以下为面向公开发布的变更摘要。
 
+## 0.1.0-dev.35 — 名词解释先行、实际外链 IP 归属、额度探针不误亮 CLI 指示灯
+
+- **协作指南术语（契约 2026-12-24.4）**：`SKILL.md` 第 1 章改为角色与模式名词解释，先写 DeepSeek Harness（DSH）、Operator（执行者；缩写 OPE）、Advisor（顾问；缩写 ADV）、Orchestrator（总体编排者；缩写 ORC），再明确 ADV模式与 ORC模式。正文及四卷统一使用 OPE／ADV／ORC；所有标题保留角色全称（Advisor、Operator、Orchestrator）。宿主首轮提示词改为当前协作模式：ADV模式／ORC模式，续聊前缀改为 `模式=ADV模式`／`模式=ORC模式`；旧保留标记仍按协议字面识别，兼容旧线程。
+- **IP 检测改为实际外链实测**：`lib/ip-check.js` 并行观测 country.is、ipwho.is、ipinfo.io 三个独立来源并检查 Google／Gstatic `generate_204`；至少两个成功归因、国家一致且外链连通才 ok，US 再要求共识为 US；成功缓存10秒、失败3秒。输出 attributions／external_probes 供核查，不落盘公网 IP。
+- **Clash 只作切换工具**：`lib/network-guard.js` 先看真实外链，实际 US 且不轮换立即通过，不要求任何 Clash 名称或控制器；非 US 或 rotate 时才读选择器，按疑似美国名优先但遍历其余可切换节点，每次切换回读并重新实测。假美国名实际 JP 不放行；非美国名但实际 US 可轮换成功；全部失败 fail-closed。
+- **闲置 CLI 指示灯误亮根因与修复**：侧栏挂载及每30秒额度刷新、Advisor 回合结束与池化 CLI 回收后刷新，都会启动官方 `codex app-server` 与 `agy usage --json` 短命子进程；旧活动监视只按进程镜像名统计，将插件自己的额度探针误报成真实 Advisor CLI 活跃，导致闲置时周期蓝闪。`queryCodexQuota`／`queryAgyQuota` 现登记 spawn/exit PID，`QuotaMonitor.getActiveProbePids()` 暴露在途探针；活动状态与 IP 徽标接口按 PID 排除这些插件自有 helper，真实用户 Codex／Agy 进程、活跃 Advisor 回合及检测失败偏亮不变。
+- 真实验证：IpCheckMonitor 实查三源同一出口 US、Google/Gstatic 均204；真实额度探针回调捕获 spawn→exit。`npm run check` 通过；`npm test` 62/62（主套件42、其余20）。新宿主代码需重启加载；用户重启后未再现场捕获旧闪灯，因此实时视觉复现未确认，归因由当前代码调用链、真实进程钩子与回归测试支持。
+
 ## 0.1.0-dev.34 — 《Advisor协作及 Orchestrator协作临时升格操作指南》：一份指南＋四卷角色附件
 
 - 标题按用户最终校正为「Advisor协作及 Orchestrator协作临时升格操作指南」（第一版的“写作”是错字，已替换为“协作”，不是新增职责名）。
