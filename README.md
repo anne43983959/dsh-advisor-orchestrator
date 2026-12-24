@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、实际外链服务可用性显示、agent 自主 Clash 节点操作与会话级许可控制。
 
-> 当前正式版本：`2.2.2`（随包技能契约 `2026-12-24.8`，按载荷能力层级动态选模与写作 Gemini 优先）。（Windows 优先；移除 IP 门控与自动切换节点，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前正式版本：`2.2.3`（随包技能契约 `2026-12-24.8`，按载荷能力层级动态选模与写作 Gemini 优先）。（Windows 优先；移除 IP 门控与自动切换节点，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
 ## 随包技能：模型与写作路由（契约 2026-12-24.8；选模策略仅 OPE 附件携带）
@@ -278,6 +278,6 @@ MIT。详见 [LICENSE](LICENSE)。
 - 悬停超期进度条是用户手动触发的惰性刷新源：onMouseEnter读取当前时间与该窗口resets_at，严格超期才POST hover-refresh一次；同次连续悬停按provider/window/reset守卫，不重复；移出清理守卫。未来/缺失/无效reset不请求。hover仅强制所属provider，与手动↻双侧强制、回复交付单侧强制、agent显式工具各自强制并列；不在到期时自动请求，读取与GET仍不启动CLI。
 
 
-### 2.2.2 侧边栏额度面板自动挂载
-- 额度面板本身对 CLI 历史无依赖：挂载即 GET `/quota` 读磁盘并每10秒只读轮询，显示全局持久快照。修复的是在从未拉起 CLI、没有历史 Advisor 标签时右侧栏只显示引导页、面板根本未挂载的问题。
-- 常驻的 `Advisor CLI` 胶囊每秒活动检查时同步检查：仅当右侧栏已展开且当前会话尚无 `advisor-terminal` 标签，调用 `sidebarRight.openTabIn` 打开 Advisor 标签；折叠时不强制弹开，已有标签不重复也不替换。面板挂载后继续 `keepMounted:true`，即使切换标签仍保持10秒磁盘轮询。
+### 2.2.3 额度面板只在 Advisor 标签打开时运行；Codex额度冷启动预算
+- **不强制打开侧边栏或Advisor标签**：客户端不注入`sidebarRight`、不调用`openTab`；只在用户实际打开Advisor标签、面板挂载后立即GET `/quota`并每10秒只读轮询；关闭标签后停止，不依赖/不触发任何CLI。
+- **Codex额度为空的根因**：真实快照09:22Z记录`Codex quota RPC timed out: account/read`；官方app-server冷启动实测18.6–19.3秒，原12秒RPC超时误判不可用。额度查询默认超时统一提高到60秒；2026-12-24实测生产QuotaMonitor耗时19.343秒取得Codex plus 5小时剩余60.0%、周83%，写回真实磁盘revision365，Codex/Agy均ok。

@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本；`1.0.0` 起功能集合闭合并进入正式发布。以下为面向公开发布的变更摘要，更早的 `0.1.0-dev.N` 条目保留为开发史。
 
+## 2.2.3 — 移除侧栏强制打开；仅标签挂载时轮询；Codex额度超时放宽至60秒（2026-12-24）
+
+- 撤销2.2.2自动打开：删除sidebarRight注入与ensureSidebarTab，不在侧栏展开时创建或聚焦Advisor标签。自动读盘/10秒轮询只在用户实际打开Advisor标签并挂载AdvisorRightPanel期间有效。
+- Codex空值现场为09:22Z持久化unavailable，error=`Codex quota RPC timed out: account/read`。实测官方查询冷启动18.6–19.3秒超过原12秒预算。queryCodexQuota/queryAgyQuota/QuotaMonitor默认timeoutMs均提升至60000；真实生产Monitor强制刷新耗时19343ms返回ok，写回磁盘revision365：Codex 5小时60.0%、周83%，Agy保留ok。
+- `npm run check`通过；`npm test`67/67（主47、其余20）。
+
 ## 2.2.2 — 契约2026-12-24.8的ORC执行集群章节；右侧栏自动挂载额度面板（2026-12-24）
 
 - **技能（已入随包资产，线上home投放待完成）**：Orchestrator卷二新增§4建立执行集群与使用自有子代理：ORC可向主OPE发送多段`【OPE集群派工｜批次…｜子任务…】`提示词，主OPE按实际委派能力使用ORC原提示词拉起OPE子代理并行；ORC自有子代理消耗ORC额度，OPE集群不占ORC额度，ORC据此决定拓扑。Operator卷二补接收、原样派工、失败如实回报与分任务回执。
