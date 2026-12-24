@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本意图；当前处于 `0.1.0-dev.N` 开发预览序列。以下为面向公开发布的变更摘要。
 
+## 0.1.0-dev.32 — 余量强制刷新：侧栏30秒定时与池化CLI确认回收时触发
+
+- 侧边栏余量改为主动刷新：组件挂载及每 30 秒以 `POST /quota {action:'refresh',reason:'sidebar-poll'}` 绕过 TTL 查询官方余量并更新前端；打开/关闭/切换仍不启动、保留或终止任何 Advisor CLI，也不发送租约/心跳。
+- 前端增加快照新旧比较：`/display` 600ms 只读回放附带的旧缓存，或迟到的旧响应，不能覆盖刚完成的强制刷新结果；刷新失败且已有成功快照时保留上次显示，避免清空两条进度条。
+- 宿主 `/quota` 路由开放 `GET`（纯缓存）与 `POST`（强制刷新）；保留 in-flight 合并与 1.5 秒客户端突发去重，30 秒周期每次均触发真实上游刷新。
+- 池化 CLI 生命周期：`SessionCliSlots` 仅在 adapter dispose 成功且句柄移除后通知 `onCliLifecycleEnd`；默认运行时据此以独立 `triggerId='cli:'+runtimeId` 强制刷新一次。原有 Advisor 回合结束刷新保留；宿主退出/host-dispose 清理不触发额度 CLI。回收失败不通知。
+- 回归：新增 client quota 定时/防旧缓存覆盖、池化双 provider 回收刷新与退出静默测试；当前 `npm run check` 通过，`npm test` 共 60/60 通过（run-tests 40，node --test 三文件 20）。源码修改需重启 DSH 实例加载；本记录不声称已现行实例热载或重启验收。
+
 ## 0.1.0-dev.31 — 主回合槽位、OPE 待命闸门与优雅退出协作（合并前候选）
 
 - 主回合生命周期：每 DSH 会话每 provider 唯一槽位，轮内复用同一进程；`turn/end` 后空闲立即回收、忙碌等 idle 或超时强回收；abort/error 先传播取消再回收；回收失败保留 FAILED 并阻断新代。新增并发去重、忙碌引用计数、创建期 turn/end tombstone、漏接 turn/start 时拒绝池化启动、更晚权威 turn/end 自愈；修复 Antigravity / Codex exec 无实际取消回收、Windows signalCode 已退出误判与超时原因区分。

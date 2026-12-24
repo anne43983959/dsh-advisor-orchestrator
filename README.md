@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、出口 IP／Clash 美国节点保护与会话级许可控制。
 
-> 当前候选版本：`0.1.0-dev.31`（Windows 优先的开发预览；隔离验证通过，待在用户确认的生产合并/重启后生效）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前候选版本：`0.1.0-dev.32`（Windows 优先的开发预览；隔离验证通过，待在用户确认的生产合并/重启后生效）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
 ## 功能总览
@@ -11,10 +11,10 @@ DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续
 - **模型与写作路由**：`antigravity_consult` 默认 `advice` 使用当前高性能档 `gemini-4-hydrogen-xhigh`；`writing` 按需优先 `gemini-helium-xhigh`。Codex 可在首次咨询时选择 `model` 与 `reasoning_effort`，`fresh:true` 新建原生线程并替换该 DSH 会话的映射。具体型号以当前官方 CLI 可用列表为准。
 - **会话隔离**：每个 DSH 会话拥有独立的逻辑线程映射、运行中 invocation、可见输出缓存、本地持久日志与许可开关；工具不能读取或控制其他 DSH 会话的 Advisor。
 - **右侧只读 Advisor 终端**：原生右侧边栏标签，只作为本地会话日志的显示 UI，与 CLI 生命周期解耦；可切换 Codex／Antigravity 视图，从增量落盘的本地会话记录重建可见交互历史、运行阶段、工具进度与最终回复，允许轮询与落盘延迟；不输出隐藏推理，不冒充 OS PTY。
-- **持久账户余量**：Codex／Antigravity 各两条进度条（5 小时、周），填充宽度＝官方剩余百分比；余量快照原子写盘并由所有实例共享。
+- **持久账户余量**：Codex／Antigravity 各两条进度条（5 小时、周），填充宽度＝官方剩余百分比；余量快照原子写盘并由所有实例共享。侧边栏打开即强制刷新、此后每 30 秒再次强制刷新并更新显示；宿主另在 Advisor 回合结束与池化 CLI 于主回合末确认回收后主动强制刷新，旧缓存响应不会覆盖较新的成功快照。
 - **出口自检与安全切点**：终端按钮栏提供可点击 IP 自检徽标；所有外部 Codex／Antigravity CLI 启动前自动检查 Clash 选中节点与公网出口，不是美国节点先切到可用美国节点，失败关闭。
 - **Composer `Advisor CLI` 胶囊**：显示全局是否存在活跃的 Codex／Antigravity app、CLI Harness 或 Advisor 回合；同时可点击切换当前 DSH 会话是否允许使用 ADV，状态持久化并锁定对应工具。
-- **主回合级 CLI 槽位（dev.31）**：每个 DSH 会话每 provider 唯一进程；同一主回合内复用、轮末空闲立即回收，忙碌延迟到空闲或超时强清；取消/错误传播给在途工作，回收无法确认时阻断下一代。
+- **主回合级 CLI 槽位（dev.31）**：每个 DSH 会话每 provider 唯一进程；同一主回合内复用、轮末空闲立即回收，忙碌延迟到空闲或超时强清；取消/错误传播给在途工作，回收无法确认时阻断下一代。每次确认回收成功后强制刷新一次官方余量；宿主退出清理不触发额度 CLI。
 - **升格 OPE 待命闸门（dev.31）**：对升格会话，在 ORC 最终回复未取得/未转发、自有 Advisor 或原生后台任务/子代理未清时延迟自然收尾；事件驱动、不轮询，可与用户 steering/取消交互。无法撤回已提前显示的终结文本，只能保持回合并追加纠正提示。
 - **优雅退出协作（dev.31）**：只清点并回收本插件自有 CLI 进程树；桌面 Codex/Antigravity app 是用户入口，不登记、不报告、不终止。退出成功才调用宿主 appExit；无自有 CLI 时正常退出，清理失败或用户取消保留应用。
 
@@ -86,7 +86,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 ### 右侧 Advisor 终端
 
-- **纯显示、无生命周期所有权**：右侧边栏标签仅轮询只读的 `/display` 接口从本地持久会话日志重建画面。打开、关闭、切换标签、浏览器卸载或页面定时器不会启动、保留、续期或终止任何 Advisor CLI；页面不发送租约、心跳或额度刷新请求。
+- **只读回放、无 CLI 生命周期所有权**：右侧边栏标签轮询只读的 `/display` 接口从本地持久会话日志重建画面；打开、关闭、切换标签、浏览器卸载或页面定时器不会启动、保留、续期或终止任何 Advisor CLI，也不发送租约或心跳。唯一的额外动作是账户余量显示：挂载时及此后每 30 秒 `POST /quota {action:'refresh',reason:'sidebar-poll'}` 强制查询官方额度并更新前端，GET `/display` 附带的旧缓存不会覆盖刚取得的新快照。
 - 顶部按钮在 Codex／Antigravity 两个只读视图间切换；停止按钮常驻，仅当前视图对应后端有运行中的 Advisor 回合时可用。空闲时保留按钮并淡化。
 - CLI 的启动、空闲保留与终止完全由宿主工具回合和外部 Harness 决定，不随页面状态变化。运行期间可见事件按约 `120ms` 节流增量写入本地日志；页面每 `600ms` 读取已落盘记录，因此允许延迟，重开页面可回放已完成回合与已落盘的运行中输出。
 - 状态栏只显示 CLI 空闲／运行中、完整 Advisor 会话 ID、回合状态与模型；不再显示临时运行、持久运行、租约数或回收状态。`停止本轮` 是用户显式取消当前回合的控制，不是页面生命周期钩子。
@@ -97,7 +97,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 - 每条只显示当前终端视图对应的 CLI：Codex 视图显示 Codex，Antigravity 视图显示 Antigravity。
 - `5 小时`与`周`各一条进度条；填充宽度等于剩余百分比，余量越多越满。Antigravity 缺失的 5 小时窗口显示空条与 `—`，底层保持 `null`。
-- 快照全局共享：宿主在每轮 Advisor 结束主动刷新并原子写盘，各实例读取同一共享缓存；侧边栏页面只读缓存，不触发额度 CLI，也不发送心跳。
+- 快照全局共享：侧边栏挂载即强制刷新并在每 30 秒定时强制刷新，结果直接更新两条进度条；宿主在每个 Advisor 回合结束以及池化 CLI 在主回合末确认回收后各强制刷新一次并原子写盘。客户端批量并发请求由 `QuotaMonitor` 在途合并、短窗口去重，首次失败保留最近一次成功显示。GET `/quota` 与 `/display` 仍只读缓存，不触发额度 CLI。
 
 ### 可点击 IP 自检徽标
 
@@ -183,8 +183,8 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 | `GET /display[?sessionId=…]` | **侧边栏唯一数据源**：只读本地持久会话日志重建显示快照并附带缓存余量；不接触 CLI 句柄、租约、实时 invocation 或刷新任务 |
 | `GET /control[?sessionId=…]` | 兼容诊断接口：返回宿主内存状态与旧视图租约摘要；不返回隐藏推理或凭据，侧边栏不使用 |
 | `POST /control` | `{action:'cancel-current',sessionId}` 是侧边栏唯一显式控制（停止本轮）；旧 `acquire`/`heartbeat`/`release` 仅为兼容保留，不再由客户端调用，也不控制 CLI 生命周期 |
-| `GET /quota` | 只读缓存／持久余量快照，绝不因页面轮询启动 CLI；无快照时返回 unavailable |
-| `POST /quota {action:'refresh'}` | 显式手动刷新入口，会触发受美国节点保护的额度 CLI；侧边栏轮询不使用 |
+| `GET /quota` | 只读缓存／持久余量快照，绝不启动或刷新额度 CLI；无快照时返回 unavailable |
+| `POST /quota {action:'refresh',reason?:'sidebar-poll'}` | 绕过 TTL 强制刷新受美国节点保护的额度 CLI，返回新快照供侧边栏更新；挂载及每 30 秒自动调用，也可显式手动调用 |
 | `GET /ip-check` | 读取当前公网出口国家检测（10 秒缓存），并附带动态 `cli_state`／`cli_running` 启动态 |
 | `POST /ip-check {action:'refresh'}` | 绕过缓存强制检测，供徽标点击 |
 | `GET /activity?sessionId=…` | 返回全局 app／CLI Harness／Advisor 活跃状态、计数细目及当前会话 `allowAdv`；无 `sessionId` 时不带会话许可 |
@@ -240,16 +240,16 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 ```bash
 npm run check       # 所有 lib 与测试脚本的 Node 语法检查
-npm test            # Node 内置测试运行器，离线 mock；当前版本 33/33
+npm test            # Node 内置测试运行器，离线 mock；2026-12-24 dev32 复测：`tests/run-tests.mjs` 40/40、`node --test` 三文件 20/20，共 60 项通过
 ```
 
-离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、默认模型与显式模型／fresh 映射、Codex app-server JSON-RPC 与 `turn/steer`、隐藏 reasoning 隔离、typed journal 持久化与重载、流式运行期间 Codex／Antigravity 节点增量写入本地日志、仅凭磁盘快照重建显示且不触碰租约或额度刷新、旧租约兼容状态机、多会话隔离、真实经 mock 的取消、停止和续聊、余量解析／持久化／触发去重／CLI前置、IP 检测回退与缓存、Clash 非美国→美国切换与轮换失败关闭、全局 app／CLI 活跃分类与 Advisor 回合并集、策略磁盘持久化与工具锁、客户端槽顺序／颜色／边框／提示文案。
+离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、默认模型与显式模型／fresh 映射、Codex app-server JSON-RPC 与 `turn/steer`、隐藏 reasoning 隔离、typed journal 持久化与重载、流式运行期间 Codex／Antigravity 节点增量写入本地日志、仅凭磁盘快照重建显示且不触碰租约或额度刷新、旧租约兼容状态机、多会话隔离、真实经 mock 的取消、停止和续聊、余量解析／持久化／触发去重／CLI前置、侧栏每30秒POST强制刷新与旧缓存防覆盖、池化CLI确认回收后按provider强制刷新及退出清理不启动额度CLI、IP 检测回退与缓存、Clash 非美国→美国切换与轮换失败关闭、全局 app／CLI 活跃分类与 Advisor 回合并集、策略磁盘持久化与工具锁、客户端槽顺序／颜色／边框／提示文案。
 
 `tests/live-*.mjs` 为 opt-in 真实 CLI 测试，会消耗真实账号额度并访问外部 Harness，不属于 `npm test`。运行前自行审查参数、隔离工作区以及 Clash 美国节点状态。
 
 ## 已知限制
 
-- 版本仍是 `0.1.0-dev.27` 开发预览；工具契约、HTTP 响应字段、磁盘 schema 与 UI 细节可能继续调整，尚无稳定版兼容承诺。
+- 版本仍是 `0.1.0-dev.32` 开发预览；工具契约、HTTP 响应字段、磁盘 schema 与 UI 细节可能继续调整，尚无稳定版兼容承诺。
 - Windows 为主要实测平台；进程活跃检测与进程树取消依赖 Windows 工具。其他系统未作为公开支持目标；在其他系统上进程检测按不确定处理（偏亮），Clash 美国节点前置仍会要求本机控制器可访问。
 - Clash 集成按 Clash Verge 默认运行时布局实现，组名与 API 位置可覆盖；控制器 secret 来源或控制 API 不同的其他 Clash 客户端尚未验证。
 - Antigravity 通道是每轮官方 `agy --print` 的一次性进程，当前无中途 steer；超时或取消会终止本插件拥有的子进程。
