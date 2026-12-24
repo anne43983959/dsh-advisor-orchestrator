@@ -6,6 +6,7 @@
 
 - 撤销2.2.2自动打开：删除sidebarRight注入与ensureSidebarTab，不在侧栏展开时创建或聚焦Advisor标签。自动读盘/10秒轮询只在用户实际打开Advisor标签并挂载AdvisorRightPanel期间有效。
 - Codex空值现场为09:22Z持久化unavailable，error=`Codex quota RPC timed out: account/read`。实测官方查询冷启动18.6–19.3秒超过原12秒预算。queryCodexQuota/queryAgyQuota/QuotaMonitor默认timeoutMs均提升至60000；真实生产Monitor强制刷新耗时19343ms返回ok，写回磁盘revision365：Codex 5小时60.0%、周83%，Agy保留ok。
+- **投放完成补记**：此前因目录rename EPERM待投放的契约2026-12-24.8，现已由官方deploy-skill成功原子投放（记录 advisor-orchestrator-modes-20261224-095444.json）；线上home技能与draft/随包assets五文件逐字节一致，含ORC卷二§4集群/OPE卷二接收规则。
 - `npm run check`通过；`npm test`67/67（主47、其余20）。
 
 ## 2.2.2 — 契约2026-12-24.8的ORC执行集群章节；右侧栏自动挂载额度面板（2026-12-24）
