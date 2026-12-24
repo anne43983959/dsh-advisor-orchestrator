@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本；`1.0.0` 起功能集合闭合并进入正式发布。以下为面向公开发布的变更摘要，更早的 `0.1.0-dev.N` 条目保留为开发史。
 
+## 2.1.5 — 到期悬停作为一次性惰性强制刷新源（2026-12-24）
+
+- 进度条 `onMouseEnter` 检查当前时间与自身持久化 `resets_at`：仅严格超期才触发一次 `POST {action:"refresh",reason:"hover-refresh",provider}`；同次连续悬停按守卫只请求一次，mouseleave清理守卫；未来/缺失/无效时间不请求、不设定时器。hover-refresh只强制刷新所属provider，不影响另一侧；手动↻仍即时双侧强制、已交付回复仅对应provider强制，均不受到期判断阻止。
+- 服务端仅额外接受合法provider的hover-refresh，刷新原因独立；非法provider/无provider/其他reason返回400；退出冻结仍409。
+- 测试：客户端真实调用到期track onMouseEnter，断言请求体、单次守卫、busy与结果写回；未来weekly track悬停零请求；真实QuotaMonitor验证hover仅增加目标provider并落盘。npm run check通过；npm test66/66（主46、其余20）。
+
 ## 2.1.4 — 修复过度到期门控：交付回复与手动刷新必须强制更新（2026-12-24）
 
 - 现场根因：磁盘快照 fetched 07:28Z，Codex 5h reset 12:28Z，当前08:11Z，2.1.3把尚未到重置时间当作额度缓存有效而拒绝查询，导致手动↻和已交付ADV回复都不刷新。周期内已用额度会变化，重置时间只可作倒计时，不可阻止刷新。

@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、实际外链服务可用性显示、agent 自主 Clash 节点操作与会话级许可控制。
 
-> 当前正式版本：`2.1.4`（Windows 优先；移除 IP 门控与自动切换节点，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前正式版本：`2.1.5`（Windows 优先；移除 IP 门控与自动切换节点，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
 ## 功能总览
@@ -99,7 +99,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 - 每条只显示当前终端视图对应的 CLI：Codex 视图显示 Codex，Antigravity 视图显示 Antigravity。
 - `5 小时`与`周`各一条进度条；填充宽度等于剩余百分比，余量越多越满。Antigravity 缺失的 5 小时窗口显示空条与 `—`，底层保持 `null`。
-- **余量行布局（2.1.1）**：整行为自然从左到右的内联流，不使用 flex 分栏、固定标签列或自动伸缩。标题、文字按固有宽度排列；5 小时与周进度条各为固定 **200px** 图形，中间插入 **32px** 透明定宽占位，标题后与刷新按钮前各 **12px** 透明占位；百分比紧跟条尾仅 3px，`↻` 紧跟周百分比。整行不换行，极端窄宽仅横向滚动。悬停任一进度条时按渲染当刻的 `Date.now()` 与磁盘持久化的 `resets_at` 计算一次预计倒计时，不设定时器动态刷新。精确到分钟并向上取整：有天数时写「预计 X天Y小时Z分后重置」，无天数时省略天写「预计 Y小时Z分后重置」，不足一小时写「预计 Z分后重置」；已到或超过重置时间显示「已到重置时间」，缺失或无效如实显示「重置时间未知」。
+- **余量行布局（2.1.1）**：整行为自然从左到右的内联流，不使用 flex 分栏、固定标签列或自动伸缩。标题、文字按固有宽度排列；5 小时与周进度条各为固定 **200px** 图形，中间插入 **32px** 透明定宽占位，标题后与刷新按钮前各 **12px** 透明占位；百分比紧跟条尾仅 3px，`↻` 紧跟周百分比。整行不换行，极端窄宽仅横向滚动。悬停任一进度条时按渲染当刻的 `Date.now()` 与磁盘持久化的 `resets_at` 计算一次预计倒计时，不设定时器动态刷新。精确到分钟并向上取整：有天数时写「预计 X天Y小时Z分后重置」，无天数时省略天写「预计 Y小时Z分后重置」，不足一小时写「预计 Z分后重置」；已到或超过重置时间显示「已到重置时间」，缺失或无效如实显示「重置时间未知」。**到期悬停是惰性强制刷新源**：仅当鼠标进入该进度条且当前 `Date.now()` 严格超过该窗口保存的 `resets_at` 时，本次悬停触发一次 `POST {action:'refresh',reason:'hover-refresh',provider:'codex'|'agy'}`，只强制刷新所属 provider；同一次连续悬停不重复请求，移出后可重新开始；未超期、无 reset 或无效时间绝不请求。它不是用于阻止刷新的门控。
 - 快照全局共享：唯一自动刷新时机是成功的 Codex／Antigravity CLI 回复实际返回进入 DSH 工具上下文时（每个 invocation 首次交付一次）；Antigravity 同步返回时即交付，Codex 在 `codex_wait`／`codex_get` 首次取得已成功且有非空最终输出的回复时交付。失败、取消、空输出、重复读取同一条回复、池化 CLI 回收和宿主退出均不自动刷新。`codex_quota`／`antigravity_quota` 是 agent 显式查询，同样受到期规则约束。侧边栏每 10 秒 GET `/quota` 只读磁盘快照，不刷新。**刷新范围**：回复交付自动刷新只处理回复对应 provider，Codex 回复刷新 Codex、Antigravity 回复刷新 Antigravity；手动 `↻` 强制刷新两个 provider；`codex_quota`／`antigravity_quota` 只强制刷新各自 provider。重置时间是周期窗口边界，只用于 UI 预计倒计时，不再作为回复或手动刷新的门槛；周期内已用百分比变化必须能及时更新。各入口仍只启动被允许的 provider，不连带拉起另一侧。新周期若尚无首条消息，官方可能尚未给出窗口；此时如实持久化 `unavailable`、百分比 `null`、`resets_at:null`，下次触发继续视为待更新，不展示上周期余额。
 
 ### 可点击 IP 自检徽标（只显示与手动检测）
@@ -188,7 +188,7 @@ adv_clash_select({node}) ──▶ Clash API 选择这唯一节点 ──▶ 回
 | `GET /control[?sessionId=…]` | 兼容诊断接口：返回宿主内存状态与旧视图租约摘要；不返回隐藏推理或凭据，侧边栏不使用 |
 | `POST /control` | `{action:'cancel-current',sessionId}` 是侧边栏唯一显式控制（停止本轮）；旧 `acquire`/`heartbeat`/`release` 仅为兼容保留，不再由客户端调用，也不控制 CLI 生命周期 |
 | `GET /quota` | 直接读取磁盘保存的余量快照；不触发刷新，不启动 CLI，不改内存或磁盘；无快照时返回 unavailable |
-| `POST /quota {action:'refresh',reason:'manual-refresh'}` | 仅供点击刷新符号；始终强制查询两个 provider 并写盘后返回新快照。自动轮询、`sidebar-poll` 或其他 reason 返回 400 |
+| `POST /quota {action:'refresh',reason:'manual-refresh'}` | 仅供点击刷新符号；始终强制查询两个 provider 并写盘后返回新快照。另接受 `{action:'refresh',reason:'hover-refresh',provider:'codex'|'agy'}`，仅由客户端到期悬停触发、每次悬停一次、只强制该 provider。自动轮询、`sidebar-poll`、无 provider 或非法 provider 的 hover 均返回 400 |
 | `GET /ip-check` | 读取实际外链出口归属检测（成功 10 秒／失败 3 秒缓存），并附带排除自有额度探针后的动态 `cli_state`／`cli_running` 启动态 |
 | `POST /ip-check {action:'refresh'}` | 绕过缓存强制检测，供徽标点击 |
 | `GET /activity?sessionId=…` | 返回全局 app／CLI Harness／Advisor 活跃状态、计数细目及当前会话 `allowAdv`；无 `sessionId` 时不带会话许可 |
@@ -264,3 +264,7 @@ npm test            # Node 内置测试运行器，离线 mock；2026-12-24 dev3
 ## 许可
 
 MIT。详见 [LICENSE](LICENSE)。
+
+
+### 2.1.5 到期悬停刷新源
+- 悬停超期进度条是用户手动触发的惰性刷新源：onMouseEnter读取当前时间与该窗口resets_at，严格超期才POST hover-refresh一次；同次连续悬停按provider/window/reset守卫，不重复；移出清理守卫。未来/缺失/无效reset不请求。hover仅强制所属provider，与手动↻双侧强制、回复交付单侧强制、agent显式工具各自强制并列；不在到期时自动请求，读取与GET仍不启动CLI。
