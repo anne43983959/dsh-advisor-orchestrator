@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、实际外链服务可用性显示、agent 自主 Clash 节点操作与会话级许可控制。
 
-> 当前正式版本：`2.1.0`（Windows 优先；移除 IP 门控与自动切换节点，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前正式版本：`2.1.1`（Windows 优先；移除 IP 门控与自动切换节点，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
 ## 功能总览
@@ -88,7 +88,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 ### 右侧 Advisor 终端
 
-- **只读回放、无 CLI 生命周期所有权**：右侧边栏从 `/display` 重建本地日志，打开／关闭／切换／卸载与定时器不会启动、保留、续期或终止 Advisor CLI。唯一额外的自动面板轮询是专用 `/quota` 每 **10 秒**发一次只读 GET，直接读取磁盘保存的快照；不使用 `/display` 附带的 quota，自动轮询不发 POST、不触发 `QuotaMonitor.refresh`、额度 CLI、写盘或修改内存缓存。用户点击余量行尾随周额度的 `↻` 符号时才显式 POST `{action:'refresh',reason:'manual-refresh'}`，刷新成功后覆盖当前显示并写入磁盘；刷新中按钮禁用并旋转，失败保留上一个成功快照。
+- **只读回放、无 CLI 生命周期所有权**：右侧边栏从 `/display` 重建本地日志，打开／关闭／切换／卸载与定时器不会启动、保留、续期或终止 Advisor CLI。唯一额外的自动面板轮询是专用 `/quota` 每 **10 秒**发一次只读 GET，直接读取磁盘保存的快照；不使用 `/display` 附带的 quota，自动轮询不发 POST、不触发 `QuotaMonitor.refresh`、额度 CLI、写盘或修改内存缓存。用户点击紧跟周额度的 `↻` 符号时才显式 POST `{action:'refresh',reason:'manual-refresh'}`；是否真正查询由磁盘快照的重置时间决定：未到期直接返回持久化快照 `{refreshed:false,not_due:true}`，不启 CLI；到期才查询并写盘，按钮刷新中禁用旋转。若新周期官方暂不可用，将不可用状态、空窗口与 `resets_at:null` 如实写盘，不沿用旧成功值。
 - 顶部按钮在 Codex／Antigravity 两个只读视图间切换；停止按钮常驻，仅当前视图对应后端有运行中的 Advisor 回合时可用。空闲时保留按钮并淡化。
 - CLI 的启动、空闲保留与终止完全由宿主工具回合和外部 Harness 决定，不随页面状态变化。运行期间可见事件按约 `120ms` 节流增量写入本地日志；页面每 `600ms` 读取已落盘记录，因此允许延迟，重开页面可回放已完成回合与已落盘的运行中输出。
 - 状态栏只显示 CLI 空闲／运行中、完整 Advisor 会话 ID、回合状态与模型；不再显示临时运行、持久运行、租约数或回收状态。`停止本轮` 是用户显式取消当前回合的控制，不是页面生命周期钩子。
@@ -99,8 +99,8 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 - 每条只显示当前终端视图对应的 CLI：Codex 视图显示 Codex，Antigravity 视图显示 Antigravity。
 - `5 小时`与`周`各一条进度条；填充宽度等于剩余百分比，余量越多越满。Antigravity 缺失的 5 小时窗口显示空条与 `—`，底层保持 `null`。
-- **余量行布局（2.1.0）**：标题、5 小时、周额度、刷新符号固定同一行不拆行；5 小时与周两组间隔 24px，较原布局更宽；百分比去掉额外最小宽度并只留 3px 间距贴近各自进度条；进度条保持原先 flex:1 1 132px、最小120px、最大230px 与轨道最小38px 的规格；两组标签列同为34px、百分比列同为36px，因此两条轨道长度一致，不靠压短轨道适配单行。刷新符号 `↻` 紧跟在周额度之后，不推到行尾，点击才手动刷新。
-- 快照全局共享：唯一自动刷新时机是成功的 Codex／Antigravity CLI 回复实际返回进入 DSH 工具上下文时（每个 invocation 首次交付一次）；Antigravity 同步返回时即交付，Codex 在 `codex_wait`／`codex_get` 首次取得已成功且有非空最终输出的回复时交付。失败、取消、空输出、重复读取同一条回复、池化 CLI 回收和宿主退出均不自动刷新。`codex_quota`／`antigravity_quota` 是 agent 显式查询，可按需刷新。侧边栏每 10 秒 GET `/quota` 只读磁盘快照，不刷新。
+- **余量行布局（2.1.1）**：整行为自然从左到右的内联流，不使用 flex 分栏、固定标签列或自动伸缩。标题、文字按固有宽度排列；5 小时与周进度条各为固定 **200px** 图形，中间插入 **32px** 透明定宽占位，标题后与刷新按钮前各 **12px** 透明占位；百分比紧跟条尾仅 3px，`↻` 紧跟周百分比。整行不换行，极端窄宽仅横向滚动。悬停任一进度条显示当前百分比与持久化重置时间，按本地时间 `YYYY-MM-DD HH:mm`；缺失或无效如实显示「重置于 未知」。
+- 快照全局共享：唯一自动刷新时机是成功的 Codex／Antigravity CLI 回复实际返回进入 DSH 工具上下文时（每个 invocation 首次交付一次）；Antigravity 同步返回时即交付，Codex 在 `codex_wait`／`codex_get` 首次取得已成功且有非空最终输出的回复时交付。失败、取消、空输出、重复读取同一条回复、池化 CLI 回收和宿主退出均不自动刷新。`codex_quota`／`antigravity_quota` 是 agent 显式查询，同样受到期规则约束。侧边栏每 10 秒 GET `/quota` 只读磁盘快照，不刷新。**到期规则**同时约束回复交付自动刷新、手动 `↻` 与 agent 额度查询：磁盘快照没有任何可信重置时间（无快照、任一 provider 不可用、时间无效）或当前系统时间**严格超过**已保存最早 `resets_at` 才请求新额度；未超过（含恰好相等）直接返回已保存快照，重载后仍有效。新周期若尚无首条消息，官方可能尚未给出窗口；此时如实持久化 `unavailable`、百分比 `null`、`resets_at:null`，下次触发继续视为待更新，不展示上周期余额。
 
 ### 可点击 IP 自检徽标（只显示与手动检测）
 
@@ -188,7 +188,7 @@ adv_clash_select({node}) ──▶ Clash API 选择这唯一节点 ──▶ 回
 | `GET /control[?sessionId=…]` | 兼容诊断接口：返回宿主内存状态与旧视图租约摘要；不返回隐藏推理或凭据，侧边栏不使用 |
 | `POST /control` | `{action:'cancel-current',sessionId}` 是侧边栏唯一显式控制（停止本轮）；旧 `acquire`/`heartbeat`/`release` 仅为兼容保留，不再由客户端调用，也不控制 CLI 生命周期 |
 | `GET /quota` | 直接读取磁盘保存的余量快照；不触发刷新，不启动 CLI，不改内存或磁盘；无快照时返回 unavailable |
-| `POST /quota {action:'refresh',reason:'manual-refresh'}` | 仅供点击刷新符号的手动刷新；查询并原子写盘后返回新快照。自动轮询、`sidebar-poll` 或其他 reason 返回 400，不能触发刷新 |
+| `POST /quota {action:'refresh',reason:'manual-refresh'}` | 仅供点击刷新符号；仅在到期或无可信快照时查询并写盘，未到期返回 `refreshed:false,not_due:true` 与磁盘快照。自动轮询、`sidebar-poll` 或其他 reason 返回 400 |
 | `GET /ip-check` | 读取实际外链出口归属检测（成功 10 秒／失败 3 秒缓存），并附带排除自有额度探针后的动态 `cli_state`／`cli_running` 启动态 |
 | `POST /ip-check {action:'refresh'}` | 绕过缓存强制检测，供徽标点击 |
 | `GET /activity?sessionId=…` | 返回全局 app／CLI Harness／Advisor 活跃状态、计数细目及当前会话 `allowAdv`；无 `sessionId` 时不带会话许可 |
