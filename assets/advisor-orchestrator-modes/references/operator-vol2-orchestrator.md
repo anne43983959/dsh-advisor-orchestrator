@@ -25,7 +25,7 @@
 
 ## 3. ORC模式首次启动模板（保留标记，只发一次）
 
-在确认用户要求／同意后，用 `codex_consult`（按需最高档；可 fresh 或明确的 ORC模式首次回合）或 `antigravity_consult` 发下面信封。标记必须在首个非空行完整保留，供身份与待命闸门识别。
+在确认用户要求／同意后，用 `codex_consult`（模型与强度按共同指南§3及当前实际可用目录选择；ORC任务默认最新 Sol，按难度用 high 或 medium，仅任务重要且复杂时允许 Astra＋max；可 fresh 或明确的 ORC模式首次回合）或 `antigravity_consult` 发下面信封；写作类任务优先 Gemini 顾问，仅在其无可用额度或不可用时回退 ChatGPT 并如实报告。标记必须在首个非空行完整保留，供身份与待命闸门识别。
 
 ```text
 【升格模式 · 首次启动｜ORC 自备】
