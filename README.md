@@ -2,10 +2,16 @@
 
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、实际外链服务可用性显示、agent 自主 Clash 节点操作与会话级许可控制。
 
-> 当前正式版本：`2.2.3`（随包技能契约 `2026-12-24.8`，按载荷能力层级动态选模与写作 Gemini 优先）。（Windows 优先；移除 IP 门控与自动切换节点，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
+> 当前正式版本：`2.2.4`（随包技能契约 `2026-12-25.1`，cOPE／sOPE／nOPE 集群、Pro／Flash 操作分工与 ADV／ORC 责任边界；按载荷能力层级动态选模，写作任务路由仅在操作员卷一）。（Windows 优先；无 IP 门控或自动节点切换，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
 > 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
 
-## 随包技能：模型与写作路由（契约 2026-12-24.8；选模策略仅 OPE 附件携带）
+## 随包技能：角色、Pro／Flash 操作分工与协作（契约 2026-12-25.1；选模策略仅在操作员卷一）
+
+- **角色与缩写**：Advisor（顾问，ADV）、Orchestrator（指挥，ORC）、Operator（操作员，OPE）、Chief Operator（首席操作员，cOPE）、Secretary Operator（秘书操作员，sOPE）、Normal Operator（普通操作员，nOPE）。cOPE 直接对接用户与 ADV／ORC；OPE 集群由 cOPE 与其子代理共同构成。
+- **ADV 与 ORC**：ADV 不接管 cOPE 的用户接口，不直接对交付结果负责，但应尽交付质检与充分修订意见、方法之责。ORC 是临时升格的深度协作，可由 ADV 和 cOPE 在关键任务节点建议、须用户授权或直接要求时启用；ORC 接管用户接口与交付责任，亲自自备、取证、判断并生成最终回复。ADV 可建议切换模式但不能自行切换角色。
+- **Pro／Flash 与操作分工**：Pro 是参数较多、成本较高的旗舰或次旗舰，Flash 是较少参数、低成本、较快的轻量快速型；按实际可用模型判断，不绑定具体型号。Pro cOPE 的重型操作任务优先交给专用常驻可续的 Flash sOPE；Flash cOPE 优先独立完成操作任务；ADV 建议、ORC 要求或 cOPE 判断适合并行时拉起多个 nOPE。
+- **ORC 直接指挥集群**：ORC 可为 cOPE、sOPE、任一 nOPE 直接拟定提示词下达指令；对 sOPE／nOPE 的指令由 cOPE 原样转发，异常如实回报。cOPE 自有子代理消耗 ORC 自身额度，OPE 集群不占 ORC 额度。上述为技能指引；sOPE 的实际建立与可续寻址取决于运行环境真实能力，不能虚称。
+- 下列模型层级、任务型策略与写作任务路由只在操作员卷一：
 
 - 共同指南与 Advisor／Orc 角色卷不携带选模层级或理由；策略只在 OPE 的 Operator 卷一中。层级原则：**Astra＝最高旗舰、Sol＝次旗舰、Luna＝轻量**，不是固定模型 ID。OPE 每次调用前按当时实际可用模型目录重新判定，取该层最新一代可用代表；插件默认和旧会话快照不替代当前选择。
 - **任务型载荷**（ADV 独立取证、执行操作、跑测试、产出工件，或 ORC模式任务）：默认最新 Sol。ADV 轻任务可用 max；ORC 按难度用 high 或 medium；仅当前任务**重要且复杂**时允许 Astra＋max。
