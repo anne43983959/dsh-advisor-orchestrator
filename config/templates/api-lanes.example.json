@@ -1,0 +1,12 @@
+{
+  "_note": "select only provider ids already configured in official DSH settings; providers, endpoints, credentials and models come from official provider config and CLI defaults; never place raw API keys or model settings here",
+  "codex2": {
+    "provider_id": "scai-chatgpt"
+  },
+  "agy2": {
+    "provider_id": "scai-gemini"
+  },
+  "cc2": {
+    "provider_id": "scai-claude"
+  }
+}

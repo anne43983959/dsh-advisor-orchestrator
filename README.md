@@ -1,5 +1,88 @@
 # dsh-advisor-orchestrator
 
+## v3.0.0-dev.0 · 六 CLI／七方映射迭代（2026-12-30，开发稿）
+
+> 当前开发版本：`3.0.0-dev.0`。声明支持 DSH `>=0.3.0-rc.4 <0.5.0-0`、Node.js `>=22`。本版落地六路运行时、逐 Host 设置事务、离线迁移工具、设置页与插件本地隔离 CLI 工具链。三路 API 已按官方已配置供应商运行并通过真实调用；cc1 官方登录仍缺可启动的 `claude` 可执行文件。
+
+### 六路与 Advisor 称呼
+
+| lane | Advisor | 底层 CLI | 认证／API 来源 | 官方余量 |
+| --- | --- | --- | --- | --- |
+| codex1 | ChatGPT Advisor | 官方 Codex（App 内置 CLI） | 官方登录 | Codex 官方查询 |
+| codex2 | ChatGPT Advisor | 插件 `local/toolchains/codex2/current/codex.exe` | 官方供应商下拉选择的 API1（Responses 兼容） | 无 |
+| agy1 | Gemini Advisor | 第一份 agy（本机官方登录环境） | 官方登录 | Antigravity 官方查询 |
+| agy2 | Gemini Advisor | 插件 `local/toolchains/agy2/current/agy.exe` | 官方供应商下拉选择的 API2（Gemini-compatible，隔离假用户目录） | 无 |
+| cc1 | Claude Advisor | 官方 Claude Code（`PATH` / `DSH_ADVISOR_CC1_CLI`） | 官方登录环境 | Claude Code 余量（当前未认证可 unavailable，不阻断） |
+| cc2 | Claude Advisor | 插件 `local/toolchains/cc2/current/claude.exe` | 官方供应商下拉选择的 API3（Anthropic-compatible） | 无 |
+
+侧栏缩写：Antigravity → **AGY**，Claude Code → **CC**（不用 Claude 当作缩写）。回放标题不带 `Operator ↔ ` 前缀；界面使用 ChatGPT Advisor／Gemini Advisor／Claude Advisor。工具共 19 个：旧 16 个加 `claude_consult`、`claude_quota`、`adv_lanes`。旧 codex_* 无参数仍用 codex1，旧 `antigravity_consult` 无参数仍用 agy1；`claude_consult.cli` 必须显式传 cc1 或 cc2。不可用/禁用/配置未应用时明确报错，不静默换 lane。
+
+### 工具链与模型口径
+
+- **不再由插件配置模型**：API 卡只选择官方已配置的供应商；不再填写 Base URL、模型、写作模型、鉴权方式或中央凭据代号。模型与可用模型清单由各 CLI 侧处理。Codex 工具（codex1／codex2）仍可按调用传 `model`、`reasoning_effort`，未传时由 CLI 默认决定；其余自定义 API 路不向 CLI 注入模型或 `ANTHROPIC_MODEL`。
+- **三条隔离 CLI 已部署在插件 `local/toolchains/`**：codex2 为官方 Codex CLI `0.180.0-alpha.5.1`；agy2 为本机 Antigravity CLI `1.6.6` 的隔离副本；cc2 为 npm `@anthropic-ai/claude-code@2.1.358` 的本地安装（`claude.exe` `2.1.358`）。官方登录路沿用各自官方环境。
+- **cc1 登录态**：目前 `cc1` 启用后调用返回 `CLAUDE_SPAWN_FAILED: spawn claude ENOENT`，因为 `PATH` 尚无 `claude` 可执行文件，或未设置 `DSH_ADVISOR_CC1_CLI`；需先让 cc1 找到官方 Claude Code CLI，才能继续验证真正的登录异常。
+
+### CLI 工具链更新
+
+- DSH 启动时插件自动执行一次后台更新检查，结果持久化到 `local/toolchains/update-state.json`；设置页“刷新状态”右侧按钮依据持久化内容显示“检查更新”或“点击更新”。
+- 按钮为“检查更新”时，点击后重新探测三条 CLI2 工具链并写回磁盘；发现可用更新后按钮变为“点击更新”，鼠标悬停的提示列出待更新 CLI 及 `当前版本 → 目标版本`（例如 `Antigravity CLI 2（agy2）：1.6.5 → 1.6.6`）。
+- “点击更新”只更新有更新的 CLI2 工具链；存在运行中的 API 路 invocation 时返回 `UPDATE_BUSY`，不执行更新。完成后自动重新检查并持久化，按钮回到“检查更新”。
+- 更新源：codex2 复用本机官方 Codex 桌面应用内置 CLI；agy2 复用本机已安装的 Antigravity CLI；cc2 从 npm `@anthropic-ai/claude-code` 获取最新正式版。不更新官方登录态 CLI，也不更新插件本身。
+- 当前 rc2 启动检查（2026-12-30）：codex2 `0.180.0-alpha.5.1`（最新）、agy2 `1.6.6`（最新，此前待更新项已应用）、cc2 `2.1.358`（最新）；`update-state.json` 的 `hasUpdates=false`。
+
+### 安装步骤（全新安装或升级）
+
+1. 确认当前 DSH profile 指向本插件并保留备份；设置位于插件目录 `local/hosts/<hostKey>/`，按 DSH home/profile 分区，不跨 Host 共用运行配置。API 密钥不写入插件目录：插件只读官方供应商已引用的 DSH 中央凭据文件（如 `$DSH_HOME/.credentials.yaml` 的 `refs:`）。插件设置文件只保存官方供应商代号 `provider_id`，不保存密钥、Base URL、模型、写作模型或凭据别名；`local/` 被 Git 忽略，但不是访问控制。
+2. 自定义 API 路将合规 CLI 准备到 `local/toolchains/codex2/current/`、`local/toolchains/agy2/current/`、`local/toolchains/cc2/current/`（或宿主支持的覆写路径）；官方登录路沿用官方环境，插件不复制 token。cc1 与 cc2 不共享配置目录。
+3. **从 2.2.5 升级且已有在役 codex1／agy1**：先结束两个现有 ADV 当前回合并停止新调用，确认没有运行中 invocation；**建议正常停止旧 DSH 形成离线停写窗口**。在线热迁移尚未开放。
+   - `node scripts/migrate-sessions.mjs plan --state-dir "<实际 DSH_HOME>\advisor-orchestrator"`：只读检查旧 v1 `sessions.json`；运行中标志、重复/损坏记录会拒绝。
+   - `node scripts/migrate-sessions.mjs migrate --write --state-dir "<实际 DSH_HOME>\advisor-orchestrator"`：自动备份旧表，原子生成 `sessions.v2.json`，不改旧 v1。
+   - `node scripts/migrate-sessions.mjs verify --state-dir "<实际 DSH_HOME>\advisor-orchestrator"`：逐项核对旧 `codexThreadId`→`lanes.codex1.nativeId`、旧 `antigravity.conversationId`→`lanes.agy1.nativeId`，写入已验证标记；新四路必须为空。
+   - 只有 verify 通过才启动/显式重载新版本；用原 `codex_continue`、`antigravity_consult` 确认仍续到各自旧 native 会话。verify 失败不启动新版本、不删除备份。新版本发现未迁移旧表返回 `MIGRATION_REQUIRED`；回滚后旧表又变或目标哈希不符返回 `MIGRATION_DIVERGED`／`MIGRATION_UNVERIFIED`，不静默覆盖。
+4. 启动后打开“Advisor CLI 设置”：三条官方登录态（codex1、agy1、cc1）使用右对齐胶囊开关，切换后立即保存并应用；三张 API 卡只显示“供应商”下拉菜单与“保存并应用”按钮。下拉仅枚举官方 DSH 设置中已配置、且协议匹配的供应商（选项只显示展示名），插件从所选供应商读取 API 地址、协议和 `apiKeyEnv` 别名，解析中央凭据并物化到目标 CLI；只有 `configApplyState=applied` 且 `appliedRevision=desiredRevision` 才算已应用。页面不显示模型、写作模型、Base URL、鉴权方式或凭据输入框，并提供“刷新状态”按钮。
+5. 回滚：旧 2.2.5 仍读未变的 `sessions.json`；新版本写到 v2 的新历史旧版看不到，回滚前备份 v2。回滚旧版继续产生新 v1 历史后，再次升级必须处理分叉，不能直接套用旧 v2。
+
+### 中央凭据、官方供应商与 API 卫生
+
+- 官方供应商配置（`$DSH_HOME/profiles/<profile>/cordis.patch.yml` 中 `@deepseek-ai/dsh-llm-pi-ai/provider` 条目）是 API 地址、协议与凭据别名的唯一来源；插件只读并枚举 `provider`、展示名、`api`、`baseURL`、`apiKeyEnv`，不修改该配置。
+- DSH 中央凭据文件 `refs:` 是唯一密钥来源；插件只读选中供应商 `apiKeyEnv` 对应的值，不修改中央文件，也不改变其他 profile 或 provider 配置。
+- 插件设置文件（`local/hosts/<hostKey>/cli-settings.json`）只持久化所选官方 `provider_id` 和运行状态，不保存 Base URL、模型、写作模型、鉴权方式、凭据别名或密钥。运行自定义 API 路时，插件才在内存中解析中央凭据别名，并仅注入目标 CLI 子进程环境变量。**物化到 `local/hosts/<hostKey>/homes/` 的 CLI 配置文件**按各 CLI 需要保存非密钥运行参数：codex2 的 `config.toml` 含官方供应商的 `base_url` 与环境变量名；三个自定义 API lane 都会写入 `advisor-applied.json`（含 `providerId`、`providerApi`、`keyRef`、`secretVersion`、revision 等非密钥元数据）；codex2 另写 `config.toml` 与配置 `sha256`，cc2 另含 `auth_mode`，agy2 的 `settings.json` 只写 `{modelProvider:"gemini"}`。这些文件不写入任何原始密钥值；错误消息脱敏仅覆盖常见明文密钥格式，不保证覆盖所有供应商凭据格式，不得将原始错误粘贴到报告或聊天。
+- 插件目录运行期不需要 `local/secrets/` 明文密钥目录；若历史构建曾把密钥写入插件目录，升级后应清除旧产物并在新“供应商”下拉中重新选择官方供应商。中央凭据轮换时只需更新对应 `refs` 值，插件设置无需改动；下一次调用会按当前配置创建新适配器读取轮换后的凭据，不复用旧适配器。 配置变更/凭据轮换时，已在运行的 invocation 按其启动时已创建的适配器继续到终态；之后的新调用一律使用最新已应用配置（新路由/新凭据），不会中途换供应商。
+- 不要输出或提交中央凭据文件；不要把真实密钥粘贴进设置页、命令参数、报告或聊天。
+
+### P0 整改要点（对照 ADV 评审）
+
+- 配置漂移：每次新调用除检查启用／appliedRevision 外，`SettingsStore.verifyApplied()` 核对当前官方供应商与实际物化文件（codex2 `config.toml` 与当前官方端点精确匹配及 `sha256`、三路 `advisor-applied.json` 的 `keyRef`／`providerApi`／`secretVersion`、cc2 `auth_mode`）；codex2 同 ID 端点变化、删除或篡改物化文件会返回 `CLI_CONFIG_NOT_APPLIED`，重新“保存并应用”后生效；agy2／cc2 每次使用当前官方端点，应用记录或物化文件字段不匹配时同样拒绝调用。每次调用新建适配器，终态后释放 `r.adapter` 引用；历史 invocation 上限 200 仅淘汰已终结记录，活动 invocation 的所有权索引始终保留。
+- 持久化预检：legacy codex1/agy1 的 `_persist()` 经桥接传播保存结果，失败时 `codex_wait/get` 快照或 `antigravity_consult` 同步结果返回 `persisted:false`/`persist_error` 并保留可见回复，桥接保留 `legacyDirty` 待提交状态使 `flushJournal()`/dispose 能重试恢复；调用本身失败且错误记录也保存失败时渲染会同时标明失败与持久化失败。`apply()` 在构造 service 前完成 SettingsStore 与 MultiLaneRuntime 预检；有 v1/v2 但运行时不可用时使用只读阻塞存储，阻止 legacy 调用并保持 `sessions.json` 字节不变。legacy codex1/agy1 通过 v2 读写适配层恢复 native 映射与 journal；旧实例 `dispose()` 后禁止提交旧表，并校验磁盘 v2 摘要防并发覆盖。首次提交遗留的 fresh pending 在确认无 v1/v2/marker 时自动回滚为空态；临时文件写失败清理 pending；持久化失败在调用结果中以 `persisted:false`／`persist_error` 暴露并保留可见回复；`get/wait/cancel` 不依赖工作区仍可用，退出回收有界等待（默认 5s）且未解决回收失败持续上报；`pendingInvocations` 追踪所有尚未完成回收/lifecycle 的 invocation Promise，退出会一并等待，同 lane 新调用覆盖 active 也不会漏管旧回收。
+- 工作区：`cwdFromExec()` 只接受已存在目录的完整限定绝对路径（Windows 要求盘符绝对或 UNC，拒绝 `/synthetic`、`\\synthetic` 等依赖宿主盘符的单根分隔符输入），规范化后再次拒绝盘符根，并拒绝相对路径、`.`／`..`、普通文件；适配器优先使用已确认的会话 cwd，不再回退 `process.cwd()`。
+- 生命周期：codex2/agy2/cc1/cc2 通过 `MultiLaneRuntime` 向共享 `OpeStandbyLedger/Gate` 发送 escalation／advisor-started／advisor-finished 事件；`running` 快照 `ok=true` 且返回 `thread_id`，跨会话状态按会话归属，Claude 取消渲染为“已取消”，退出回收等待并传播适配器 `disposeAsync` 失败，`apply().dispose()` 同时中止 multi 任务。
+- 迁移与更新器：迁移使用 `sessions.v2.pending.json` 提交记录，连续故障前先修复旧 pending；marker 修复失败不再伪装成功；迁移态缺失 v1 源返回 `MIGRATION_SOURCE_MISSING`，fresh 与迁移态严格区分。更新器在等待 check 前即进入 busy 并合并并发 update，结束检查后二次确认无活动 invocation；更新后核对版本，失败恢复保留回滚副本；cc2 回滚失败保留 `.rollback-*` 并返回明确错误。
+
+### 调用失败先检查“插件配置是否已应用到 CLI”
+
+任何 Advisor 工具调用失败时，先不要连续重试或自行换 CLI：
+
+1. 记录工具名、显式 `cli`、错误码与 invocation ID；不要粘贴 API Key/token 或中央凭据值。
+2. 打开设置页或只读调用 `adv_lanes`，检查目标 lane 的 `enabled`、`status`、`desiredRevision`、`appliedRevision`、`configApplyState`、`lastApplyError`，以及官方供应商关联与中央凭据引用是否已就绪。只有 `applied` 且两个 revision 相等才是已应用；仅有“已保存”不算。
+3. 若 `pending/stale/failed`：在设置页重新选择官方供应商并点击“保存并应用”。若 `API_PROVIDER_NOT_FOUND`／`API_PROTOCOL_MISMATCH`，该供应商不在官方配置中或协议与 lane 不匹配；若 `CREDENTIAL_REF_MISSING`，确认供应商的 `apiKeyEnv` 别名在中央凭据 `refs:` 中存在；若模型不可用，由 CLI 侧选择可用模型或在调用时传入 CLI 支持的模型参数，插件不保存模型设置。缺 CLI 先准备工具链；刚热载宿主代码则在无在跑 ADV 的维护窗口显式重载/重启，再检查并应用。
+4. 若 `LOGIN_REQUIRED/未认证` 或 `CLAUDE_SPAWN_FAILED`：分别属于登录态 lane 的认证或可执行文件问题，不要当 API 路，也不要偷偷切到同品牌另一 lane。cc1 当前登录态未验证或找不到 `claude` 时，`claude_quota` 返回 unavailable／`LOGIN_REQUIRED` 属预期，不阻断其他路；cc1 侧栏仍固定显示额度条，刷新结果原子写入 `quota-claude-code.json`。
+5. 应用成功后再调用原工具一次；仍失败则保留脱敏状态交给维护者，不循环轰炸。
+
+### 验证与开发边界
+
+- `npm run check` 通过；`npm test` 通过：legacy 47/47 + node suites 67/67（共 114；含六路显示投影、Claude 额度 NaN／不可用刷新与刷新脚本、`/quota` 合并、六页渲染与 1/2 对等性、legacy→v2 桥接与 v2 失败错误行；并新增 P0 四批回归：通道授权与新鲜适配器/凭据轮换、物化配置漂移、apply 存储预检与源冻结、六路 cwd 矩阵与规范化根目录拒绝、契约注入与 ORC 待命闸门、legacy v2 读写存储重载续聊、运行中/取消/定向取消/退出回收与重载竞争、apply().dispose 中止 multi、活动 invocation 所有权保护、工作区失效后 get/wait/cancel、回收失败持久化与有界等待、abort 后迟到结果、取消错误渲染、迁移 fresh pending 恢复/连续故障/运行时 verify、持久化失败可见性、更新器并发/版本核对/回滚失败保留/busy 重试、legacy 持久化失败可见性与重试恢复、悬挂回收 Promise 跟踪、Windows 单根分隔符 cwd 拒绝、Claude stdin 长文与 cwd 拒绝）。rc2 实机三路 API 已应用（codex2→`scai-chatgpt` 4/4、agy2→`scai-gemini` 5/5、cc2→`scai-claude` 6/6），设置文件与插件目录扫描无真实凭据值。
+- 真实调用“请只回复 hello world”：codex1（官方 app-server 适配器直调）、codex2、agy2（修复 Antigravity `/v1beta` 重复拼接后）、cc2 均返回 `hello world`；agy1 官方 CLI 返回个人额度 `RESOURCE_EXHAUSTED`（429，约 135h44m 后重置）；cc1 启用后返回 `CLAUDE_SPAWN_FAILED: spawn claude ENOENT`（尚未到登录认证阶段）。
+- 随包技能已由草稿修订并投放为契约 **2026-12-30.4**（技能目录 home `skills/advisor-orchestrator-modes` 与插件 `assets/advisor-orchestrator-modes` 树哈希均为 `117937758889c241df99e9d1589847171bf98057a593887132937662e0fc0217`，五文件合计 89,997 字节，记录 `.sandbox/hotdoc-records/advisor-orchestrator-modes-20261230-154053.json`）；含六路工具、子代理 ADV 仅临时替代且不得升格 ORC、CLI1 额度用完后优先切 CLI2、Gemini 写作审阅需用户显式要求、Claude 中文场景与无需自备等修正；本版修订 ADV 模型选择与任务分流：ChatGPT 只用当时最新 Astra；合规的操作型咨询／取证可降为中（medium），其余维持 xhigh 或 max；禁止请求 ADV 代做纯操作型与纯文本生成（指根据提示直接写作／从零起草成文）任务，改由 cOPE／子代理承担（Pro 类型重型任务优先常驻 sOPE，即使无并发；并行／并发或符合§3.2条件时按需拉起 nOPE）；段落润色、措辞检查／替换、改写表达等属审阅任务常规操作，归 ADV 一般审阅。
+- 六路侧栏均已接入 `/display` 的 `lanes` 投影：legacy codex1/agy1 的持久化读写经 `lib/legacy-bridge.js` 使用 `sessions.v2.json` 的 `lanes.codex1/agy1`（不改迁移源 `sessions.json`），重启后恢复 native 映射与 journal 并继续原会话；`/display` 优先读取 v2 的 legacy lanes，修复 v2 存在时 legacy 页面空白与当前消息不显示的问题。v2 codex2/agy2/cc1/cc2 来自 `sessions.v2.json` 与运行时活动状态，失败/取消时也写入 lane 记录与错误行。cc1 真实登录余额未验，当前额度刷新写 unavailable／`LOGIN_REQUIRED`，只通过 NaN／不可用静态测试；Claude 额度默认未注入真实 `queryClaude`，真实官方查询未接入。设置页与六路侧栏通过渲染级契约测试，未做浏览器截图复验。
+- 热载：只改 `lib/client.js` 可由 rc.2 客户端 HMR 替换；修改宿主文件需无 ADV 运行窗口显式重载/重启，不能假设保存即生效。
+
+
+---
+
+## 历史基线：v2.2.5
+以下为 v2.2.5 原始自述，与 v3 冲突处以上方新章节为准。
+
 DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、实际外链服务可用性显示、agent 自主 Clash 节点操作与会话级许可控制。
 
 > 当前正式版本：`2.2.5`（随包技能契约 `2026-12-26.1`，文件型材料以具体本机路径交接、每轮收尾由 ADV／ORC 双验收交付物与总体进度；沿用 cOPE／sOPE／nOPE 集群、Pro／Flash 分工与生成术语）。（Windows 优先；无 IP 门控或自动节点切换，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
@@ -104,19 +187,20 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 ### 右侧 Advisor 终端
 
-- **只读回放、无 CLI 生命周期所有权**：右侧边栏从 `/display` 重建本地日志，打开／关闭／切换／卸载与定时器不会启动、保留、续期或终止 Advisor CLI。唯一额外的自动面板轮询是专用 `/quota` 每 **10 秒**发一次只读 GET，直接读取磁盘保存的快照；不使用 `/display` 附带的 quota，自动轮询不发 POST、不触发 `QuotaMonitor.refresh`、额度 CLI、写盘或修改内存缓存。用户点击紧跟周额度的 `↻` 符号时显式 POST `{action:'refresh',reason:'manual-refresh'}`，**始终强制刷新两个 provider**（不受保存的重置时间阻止），查询后原子写盘，按钮刷新中禁用旋转。若官方暂不可用，将不可用状态、空窗口与 `resets_at:null` 如实写盘，不沿用旧成功值。
-- 顶部按钮在 Codex／Antigravity 两个只读视图间切换；停止按钮常驻，仅当前视图对应后端有运行中的 Advisor 回合时可用。空闲时保留按钮并淡化。
+- **只读回放、无 CLI 生命周期所有权**：右侧边栏从 `/display` 重建本地日志，打开／关闭／切换／卸载与定时器不会启动、保留、续期或终止 Advisor CLI。`/display` 现在附加六路 `lanes` 投影（状态、native ID、entries、transcript、running），v2 路只读 `sessions.v2.json` + 当前活动 invocation。唯一额外的自动面板轮询是专用 `/quota` 每 **10 秒**发一次只读 GET，直接读取磁盘保存的六路额度快照；不使用 `/display` 附带的 quota，自动轮询不发 POST、不触发 `QuotaMonitor.refresh`、额度 CLI、写盘或修改内存缓存。用户点击紧跟周额度的 `↻` 符号时显式 POST `{action:'refresh',reason:'manual-refresh'}`，强制刷新 Codex／Antigravity／Claude Code 三个 provider（不受保存的重置时间阻止），查询后原子写盘，按钮刷新中禁用旋转。若官方暂不可用（如 cc1 登录态未验证），将不可用状态、空窗口与 `resets_at:null` 如实写盘，不沿用旧成功值。
+- **六页统一为 agy1 格式**：标题统一为 `<模型品牌> Advisor · <Harness名> <登录态/API>通道`，副标题为 `<模型品牌> Advisor · 本地会话回放 · 仅当前 DSH 会话`；每页固定两枚状态 pill（`状态=…` 与 `<模型品牌> Advisor 会话 ID=<id|null>`）；无当前 DSH 会话对应的 lane 记录时，终端区居中显示 `当前会话无对应 <Codex|Antigravity|Claude Code> 会话`。同日 lane 的 `1/2` 页面仅在标题（登录态／API）与额度条（仅 `codex1`／`agy1`／`cc1` 显示）上不同。
+- 顶部下拉在六个只读视图间切换；停止按钮常驻，六路均可用并始终携带当前 `cli`：legacy codex1/agy1 按指定 lane 取消（不会把 agy1 的取消误用到 codex1），v2 路由 `MultiLaneRuntime.cancel` 按 `sessionId + cli` 精确取消当前会话拥有的运行中回合。空闲时保留按钮并淡化。成功态统一显示“已完成”，取消／失败分别显示“已取消”“失败”（终态从最后一条回复／错误／取消事件推导，失败不会被历史成功回复覆盖）；条目 tag 统一使用 Harness 名：`Codex·信息／思考／工具调用／正式回复／错误`、`AGY·…`、`CC·…`（Codex 短不缩写，Antigravity／Claude Code 用约定缩写）。
 - CLI 的启动、空闲保留与终止完全由宿主工具回合和外部 Harness 决定，不随页面状态变化。运行期间可见事件按约 `120ms` 节流增量写入本地日志；页面每 `600ms` 读取已落盘记录，因此允许延迟，重开页面可回放已完成回合与已落盘的运行中输出。
 - 状态栏只显示 CLI 空闲／运行中、完整 Advisor 会话 ID、回合状态与模型；不再显示临时运行、持久运行、租约数或回收状态。`停止本轮` 是用户显式取消当前回合的控制，不是页面生命周期钩子。
-- 交互历史按顺序区分 Operator 输入、Advisor 咨询／续聊／插话、思考阶段、工具调用进度、最终回复、取消与错误。`Codex·思考` 只显示阶段状态，永不显示隐藏推理正文。
+- 交互历史按顺序区分 Operator 输入、Advisor 咨询／续聊／插话、思考阶段、工具调用进度、最终回复、取消与错误；六路 entries 使用各自的 `codex-*`／`antigravity-*`／`claude-*` kind。任何 lane 在无法启动或调用失败／取消时至少落一条错误行（legacy codex1 为 `advisor-error`、legacy agy1 为 `antigravity-error`／`antigravity-warning`，v2 为 `codex-error`／`antigravity-error`／`claude-error`）并显示在终端日志中，避免失败时仍为空白页。`Codex·思考` 只显示阶段状态，永不显示隐藏推理正文。
 - 终端为定高 flex 滚动区；首次载入或重开定位底部，在底部时跟随新输出，上滚阅读时不抢位置并显示「回到底部 ↓」。
 
 ### 余量进度条
 
-- 每条只显示当前终端视图对应的 CLI：Codex 视图显示 Codex，Antigravity 视图显示 Antigravity。
+- 每个 lane1 仅显示自身官方额度：codex1 显示 `余量 · Codex`，agy1 显示 `余量 · Antigravity`，cc1 显示 `余量 · Claude Code`；lane2 不显示额度条，以保持同一品牌 2 与 1 除标题和额度条外完全一致。
 - `5 小时`与`周`各一条进度条；填充宽度等于剩余百分比，余量越多越满。Antigravity 缺失的 5 小时窗口显示空条与 `—`，底层保持 `null`。
-- **余量行布局（2.1.1）**：整行为自然从左到右的内联流，不使用 flex 分栏、固定标签列或自动伸缩。标题、文字按固有宽度排列；5 小时与周进度条各为固定 **200px** 图形，中间插入 **32px** 透明定宽占位，标题后与刷新按钮前各 **12px** 透明占位；百分比紧跟条尾仅 3px，`↻` 紧跟周百分比。整行不换行，极端窄宽仅横向滚动。悬停任一进度条时按渲染当刻的 `Date.now()` 与磁盘持久化的 `resets_at` 计算一次预计倒计时，不设定时器动态刷新。精确到分钟并向上取整：有天数时写「预计 X天Y小时Z分后重置」，无天数时省略天写「预计 Y小时Z分后重置」，不足一小时写「预计 Z分后重置」；已到或超过重置时间显示「已到重置时间」，缺失或无效如实显示「重置时间未知」。**到期悬停是惰性强制刷新源**：仅当鼠标进入该进度条且当前 `Date.now()` 严格超过该窗口保存的 `resets_at` 时，本次悬停触发一次 `POST {action:'refresh',reason:'hover-refresh',provider:'codex'|'agy'}`，只强制刷新所属 provider；同一次连续悬停不重复请求，移出后可重新开始；未超期、无 reset 或无效时间绝不请求。它不是用于阻止刷新的门控。
-- 快照全局共享：唯一自动刷新时机是成功的 Codex／Antigravity CLI 回复实际返回进入 DSH 工具上下文时（每个 invocation 首次交付一次）；Antigravity 同步返回时即交付，Codex 在 `codex_wait`／`codex_get` 首次取得已成功且有非空最终输出的回复时交付。失败、取消、空输出、重复读取同一条回复、池化 CLI 回收和宿主退出均不自动刷新。`codex_quota`／`antigravity_quota` 是 agent 显式查询，同样受到期规则约束。侧边栏每 10 秒 GET `/quota` 只读磁盘快照，不刷新。**刷新范围**：回复交付自动刷新只处理回复对应 provider，Codex 回复刷新 Codex、Antigravity 回复刷新 Antigravity；手动 `↻` 强制刷新两个 provider；`codex_quota`／`antigravity_quota` 只强制刷新各自 provider。重置时间是周期窗口边界，只用于 UI 预计倒计时，不再作为回复或手动刷新的门槛；周期内已用百分比变化必须能及时更新。各入口仍只启动被允许的 provider，不连带拉起另一侧。新周期若尚无首条消息，官方可能尚未给出窗口；此时如实持久化 `unavailable`、百分比 `null`、`resets_at:null`，下次触发继续视为待更新，不展示上周期余额。
+- **余量行布局（2.1.1）**：整行为自然从左到右的内联流，不使用 flex 分栏、固定标签列或自动伸缩。标题、文字按固有宽度排列；5 小时与周进度条各为固定 **200px** 图形，中间插入 **32px** 透明定宽占位，标题后与刷新按钮前各 **12px** 透明占位；百分比紧跟条尾仅 3px，`↻` 紧跟周百分比。整行不换行，极端窄宽仅横向滚动。悬停任一进度条时按渲染当刻的 `Date.now()` 与磁盘持久化的 `resets_at` 计算一次预计倒计时，不设定时器动态刷新。精确到分钟并向上取整：有天数时写「预计 X天Y小时Z分后重置」，无天数时省略天写「预计 Y小时Z分后重置」，不足一小时写「预计 Z分后重置」；已到或超过重置时间显示「已到重置时间」，缺失或无效如实显示「重置时间未知」。**到期悬停是惰性强制刷新源**：仅当鼠标进入该进度条且当前 `Date.now()` 严格超过该窗口保存的 `resets_at` 时，本次悬停触发一次 `POST {action:'refresh',reason:'hover-refresh',provider:'codex'|'agy'|'claude-code'}`，只强制刷新所属 provider；同一次连续悬停不重复请求，移出后可重新开始；未超期、无 reset 或无效时间绝不请求。它不是用于阻止刷新的门控。
+- 快照全局共享：唯一自动刷新时机是成功的 Codex／Antigravity CLI 回复实际返回进入 DSH 工具上下文时（每个 invocation 首次交付一次）；Antigravity 同步返回时即交付，Codex 在 `codex_wait`／`codex_get` 首次取得已成功且有非空最终输出的回复时交付。失败、取消、空输出、重复读取同一条回复、池化 CLI 回收和宿主退出均不自动刷新。`codex_quota`／`antigravity_quota` 是 agent 显式查询，同样受到期规则约束。侧边栏每 10 秒 GET `/quota` 只读磁盘快照，不刷新。**刷新范围**：回复交付自动刷新只处理回复对应 provider，Codex 回复刷新 Codex、Antigravity 回复刷新 Antigravity；手动 `↻` 强制刷新两个 provider；`codex_quota`／`antigravity_quota` 只强制刷新各自 provider。重置时间是周期窗口边界，只用于 UI 预计倒计时，不再作为回复或手动刷新的门槛；周期内已用百分比变化必须能及时更新。各入口仍只启动被允许的 provider，不连带拉起另一侧。新周期若尚无首条消息，官方可能尚未给出窗口；此时如实持久化 `unavailable`、百分比 `null`、`resets_at:null`，下次触发继续视为待更新，不展示上周期余额。Claude 额度仅 `cc1` 官方登录路使用：`ClaudeQuotaMonitor` 原子写 `quota-claude-code.json`（`version:1`、`revision`、`value`），把 `NaN`／`Infinity`／无效日期清洗为 `null`，默认未验证登录写 `unavailable/LOGIN_REQUIRED`；可注入 `queryClaude` 做官方查询，当前只做 NaN／不可用静态测试。`scripts/refresh-claude-quota.mjs --state <file>` 或 `npm run quota:claude -- --dsh-home <home>` 可独立刷新并落盘；`claude_quota` 工具同样触发刷新。
 
 ### 可点击 IP 自检徽标（只显示与手动检测）
 
@@ -144,7 +228,7 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 全局进程枚举只读 Windows `tasklist.exe /FO CSV /NH` 的 executable 镜像名，不读取命令行或窗口内容。识别的族包括 `codex.exe`（及 app/desktop/cli/ide/harness 命名变体）、`agy.exe`、`antigravity.exe`（及对应 CLI 变体）；明确排除 `codex-windows-sandbox-service`、`codex-code-mode-host`、`codex-command-runner`、helper、updater、DSH 自身及无关进程。插件内部的一次性额度查询子进程若镜像名匹配，也可能短暂点亮。
 
-许可状态写入 `session-policy.json`，按每个 DSH 会话独立保存，默认 `true`。禁用会话的宿主工具入口立即拒绝该会话的 10 个 Advisor 工具：`codex_consult`、`codex_continue`、`codex_wait`、`codex_get`、`codex_cancel`、`codex_interject`、`codex_status`、`codex_history`、`codex_usage`、`antigravity_consult`，错误码 `ADV_DISABLED`。共享 `adv_*`、`codex_quota`、`antigravity_quota` 及其他会话不受影响。禁用不会自动终止此前已运行的回合；可通过终端停止按钮或控制 API 取消。
+许可状态写入 `session-policy.json`，按每个 DSH 会话独立保存，默认 `true`。禁用会话的宿主工具入口立即拒绝该会话的 11 个 Advisor 工具：`codex_consult`、`claude_consult`、`codex_continue`、`codex_wait`、`codex_get`、`codex_cancel`、`codex_interject`、`codex_status`、`codex_history`、`codex_usage`、`antigravity_consult`，错误码 `ADV_DISABLED`。共享 `adv_*`、`codex_quota`、`antigravity_quota` 及其他会话不受影响。禁用不会自动终止此前已运行的回合；可通过终端停止按钮或控制 API 取消。
 
 ## OPE 对 ADV 降智的警觉
 
@@ -188,8 +272,10 @@ adv_clash_select({node}) ──▶ Clash API 选择这唯一节点 ──▶ 回
 
 | 文件 | 内容 | 写入方式 |
 | --- | --- | --- |
-| `sessions.json` | 每个 DSH 会话的逻辑线程映射、选定模型／思考档、绑定 cwd、首轮标记、已成功初始化的共同共识版本与模式（Codex／Antigravity 分别记录）、可见 typed entries、transcript 与运行中显示状态（流式运行期间节流增量落盘） | 临时文件＋rename 原子替换 |
-| `quota.json` | 最近一次两后端官方余量快照、获取时间、递增 revision | 原子写盘；重启可读 |
+| `sessions.json` | v1 迁移源（迁移校验后冻结，不写入新历史）；legacy service 通过 `lib/legacy-bridge.js` 的 v2 存储适配层读写 `sessions.v2.json` 的 `lanes.codex1/agy1`（重载后恢复 native 映射） | 迁移源只读；读写桥接至 v2 |
+| `sessions.v2.json` | v2 六路会话表：每 DSH 会话的 lane 原生 ID、状态、可见 entries、transcript、promptVersion/promptMode 与用量；legacy codex1/agy1 由 bridge 读写 | 原子写盘；写前先落 `sessions.v2.pending.json` 提交记录，写后同步 marker targetSha256；加载可恢复中断提交 |
+| `quota.json` | 最近一次 Codex／Antigravity 官方余量快照、获取时间、递增 revision | 原子写盘；重启可读 |
+| `quota-claude-code.json` | 最近一次 cc1 官方 Claude Code 余量快照（`version:1`、`revision`、`value`）；未验证登录时为 `unavailable/LOGIN_REQUIRED`，数值清洗 `NaN`→`null` | 原子写盘；重启可读；GET 只读磁盘 |
 | `session-policy.json` | 每个 DSH 会话的 `allowAdv` 布尔值及更新时间；缺省允许 | 读取最新磁盘、合并单会话后原子替换 |
 
 不保存：DSH 凭据、Codex／Antigravity 登录凭据、Clash secret、公网 IP、隐藏 reasoning 正文，也不持久化旧兼容视图租约或可恢复的子进程句柄；单机显示的运行中标记由宿主按节流日志写入，重启时自动归零。可见回复和工具输出会进入本地 `sessions.json`，请像保护普通会话记录一样保护状态目录。插件不使用遥测或第三方统计服务。
@@ -200,11 +286,11 @@ adv_clash_select({node}) ──▶ Clash API 选择这唯一节点 ──▶ 回
 
 | 方法与路径 | 用途 |
 | --- | --- |
-| `GET /display[?sessionId=…]` | **侧边栏唯一数据源**：只读本地持久会话日志重建显示快照并附带缓存余量；不接触 CLI 句柄、租约、实时 invocation 或刷新任务 |
+| `GET /display[?sessionId=…]` | **侧边栏唯一数据源**：只读本地持久会话日志重建显示快照，附加六路 `lanes` 投影（status／native_id／entries／transcript／running／quota_key）与 `session_cwd`，并附带缓存余量；不接触 CLI 句柄、租约、实时 invocation 或刷新任务 |
 | `GET /control[?sessionId=…]` | 兼容诊断接口：返回宿主内存状态与旧视图租约摘要；不返回隐藏推理或凭据，侧边栏不使用 |
-| `POST /control` | `{action:'cancel-current',sessionId}` 是侧边栏唯一显式控制（停止本轮）；旧 `acquire`/`heartbeat`/`release` 仅为兼容保留，不再由客户端调用，也不控制 CLI 生命周期 |
-| `GET /quota` | 直接读取磁盘保存的余量快照；不触发刷新，不启动 CLI，不改内存或磁盘；无快照时返回 unavailable |
-| `POST /quota {action:'refresh',reason:'manual-refresh'}` | 仅供点击刷新符号；始终强制查询两个 provider 并写盘后返回新快照。另接受 `{action:'refresh',reason:'hover-refresh',provider:'codex'|'agy'}`，仅由客户端到期悬停触发、每次悬停一次、只强制该 provider。自动轮询、`sidebar-poll`、无 provider 或非法 provider 的 hover 均返回 400 |
+| `POST /control` | `{action:'cancel-current',sessionId}` 是侧边栏唯一显式控制（停止本轮）；v2 lane 可带 `cli: codex2|agy2|cc1|cc2`，仅取消该会话当前拥有的运行中 invocation；旧 `acquire`/`heartbeat`/`release` 仅为兼容保留，不再由客户端调用，也不控制 CLI 生命周期 |
+| `GET /quota` | 直接读取磁盘保存的余量快照并合并 `providers['claude-code']`；不触发刷新，不启动 CLI，不改内存或磁盘；无快照时返回 unavailable |
+| `POST /quota {action:'refresh',reason:'manual-refresh'}` | 仅供点击刷新符号；强制查询 Codex／Antigravity／Claude Code 三个 provider 并写盘后返回新快照（Claude 刷新结果附 `claude_refreshed:true`）。另接受 `{action:'refresh',reason:'hover-refresh',provider:'codex'|'agy'|'claude-code'}`，仅由客户端到期悬停触发、每次悬停一次、只强制该 provider。自动轮询、`sidebar-poll`、无 provider 或非法 provider 的 hover 均返回 400 |
 | `GET /ip-check` | 读取实际外链出口归属检测（成功 10 秒／失败 3 秒缓存），并附带排除自有额度探针后的动态 `cli_state`／`cli_running` 启动态 |
 | `POST /ip-check {action:'refresh'}` | 绕过缓存强制检测，供徽标点击 |
 | `GET /activity?sessionId=…` | 返回全局 app／CLI Harness／Advisor 活跃状态、计数细目及当前会话 `allowAdv`；无 `sessionId` 时不带会话许可 |
@@ -217,7 +303,7 @@ adv_clash_select({node}) ──▶ Clash API 选择这唯一节点 ──▶ 回
 
 | 文件 | 职责 |
 | --- | --- |
-| `lib/index.js` | Host 入口：14 个工具注册、参数校验后调度、工具锁、HTTP 路由、运行时组装 |
+| `lib/index.js` | Host 入口：19 个工具注册、参数校验后调度、工具锁、HTTP 路由、运行时组装 |
 | `lib/advisor-service.js` | 每 DSH 会话逻辑状态、typed journal、增量落盘与磁盘显示投影、Codex／Antigravity 回合、取消；CLI 生命周期不依赖侧边栏 |
 | `lib/codex-appserver-adapter.js` | 默认 Codex 官方 app-server JSON-RPC、原生线程、`turn/steer`、取消、事件翻译与隐藏推理隔离 |
 | `lib/codex-adapter.js` | 显式回退的官方 Codex `exec --json`／`exec resume` 适配器 |
@@ -226,6 +312,10 @@ adv_clash_select({node}) ──▶ Clash API 选择这唯一节点 ──▶ 回
 | `lib/state-store.js` | 原子 JSON 会话存储 |
 | `lib/terminal-leases.js` | 旧版 `/control` 视图租约状态机，仅为兼容保留；侧边栏、显示接口与 CLI 生命周期均不使用 |
 | `lib/quota.js` | 官方余量解析、显式/交付触发刷新、持久化快照与纯磁盘 GET 读取 |
+| `lib/claude-quota.js` | cc1 官方登录额度监控：清洗 NaN／无效值、原子持久化 `quota-claude-code.json`、纯磁盘读取 |
+| `lib/display-lanes.js` | 六路侧栏只读投影（legacy codex1/agy1 优先读 v2 桥接 lane，缺失时回退 legacy snapshot；v2 codex2/agy2/cc1/cc2） |
+| `lib/legacy-bridge.js` | 将 legacy service 的 codex1/agy1 journal 写入桥接到 `sessions.v2.json`，不改迁移源 `sessions.json` |
+| `scripts/refresh-claude-quota.mjs` | 独立刷新 cc1 额度并写盘（`--state`／`--dsh-home`／`DSH_HOME`） |
 | `lib/ip-check.js` | 多源实际外链 IP 归属、Google／Gstatic 连通性、共识判定与缓存 |
 | `lib/clash-control.js` | 仅供 agent 显式调用的 Clash 选择器读取与单次选择；无策略、无自动切换 |
 | `lib/harness-activity.js` | Windows 进程镜像识别、全局活跃并集、失败关闭与状态缓存 |
