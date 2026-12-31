@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本；`1.0.0` 起功能集合闭合并进入正式发布。以下为面向公开发布的变更摘要，更早的 `0.1.0-dev.N` 条目保留为开发史。
 
+## 3.0.0-dev.1 — 供应商下拉实时刷新与家族关键词过滤（2026-12-31）
+
+- **设置页供应商下拉**：改为自定义 listbox；每次点击展开先以 `cache:no-store` 拉取最新 `/cli-settings`，再展示可选供应商；匹配列表为空时仍可展开刷新；保留未保存草稿，选择后仅更新 `provider_id`。
+- **全供应商可选与协议归 CLI**：移除 UI 的协议过滤，以及 `SettingsStore._resolve`／`saveApi`／`apply`／`_materialize` 的 `API_PROTOCOL_MISMATCH` 拒绝；跨协议供应商可正常保存、应用与物化配置，实际协议／模型错误由 CLI 调用时返回。
+- **家族关键词过滤**：`lib/official-providers.js` 解析官方配置中每个供应商的登记模型 `id`／`name`／`displayName`，`providerFamilies()` 按三家关键词表进行不区分大小写的子串匹配（数字与版本号不作为关键词）：ChatGPT：`ChatGPT`、`GPT`、`OpenAI`、`Codex`、`Astra`、`Sol`、`Luna`、`Terra`；Gemini：`Gemini`、`Google`、`Antigravity`、`AGY`、`Carbon`、`Neon`、`Hydrogen`、`Helium`；Claude：`Claude`、`Anthropic`、`Claude Code`、`Fable`、`Haiku`、`Opus`、`Sonnet`。任一登记模型命中任一关键词即显示；`providers` 只返回 `families`，不返回模型清单、地址或凭据。
+- **技能同步**：`advisor-orchestrator-modes` 契约 `2026-12-30.5`，更新 API 配置口径（按家族关键词过滤、协议／模型不匹配由 CLI 报错）；五文件 89,997B，树哈希 `b5fccbdd2d4ac63dfed9c51aff94964f06f979de3c3dc3e3874a862934aa2e61`，审批哈希 `1fa75353…8486`，记录 `.sandbox/hotdoc-records/advisor-orchestrator-modes-20261231-035605.json`；同步 home／插件资产、工作区与 home `AGENTS.md`、`docs/CHANGELOG-agents.md`。
+- **验证**：legacy 47/47 + av-multilane 42/42 + 其他非更新器 node 20/20（共 109/109）通过；`cli-updater` 9 项沿用此前通过，本轮未重跑以避免火绒假 Claude 弹窗；`npm run check`、`git diff --check` 通过。
+
 ## 3.0.0-dev.0 — 六 CLI／七方映射迭代开发首轮（2026-12-30）
 
 - **范围**：新增 `lib/lanes.js`（六路身份/能力/余额键）、`lib/settings-store.js`（逐 Host local 作用域、官方供应商选择与原子保存并应用、CLI 配置物化）、`lib/official-providers.js`（只读发现官方 `cordis.patch.yml` 中已配置的 pi-ai 供应商）、`lib/migration-core.js`+`scripts/migrate-sessions.mjs`（plan/migrate --write/verify、严格 v1 识别、备份/哈希/原子写、verified 标记、分叉/未验证拒绝）、`lib/lane-runtime.js`（codex2/agy2/cc1/cc2 运行、v2 映射、同lane互斥、wait/get/cancel、cc1配额被动刷新）、`lib/claude-adapter.js`、`lib/claude-quota.js`。

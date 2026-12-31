@@ -1,8 +1,8 @@
 # dsh-advisor-orchestrator
 
-## v3.0.0-dev.0 · 六 CLI／七方映射迭代（2026-12-30，开发稿）
+## v3.0.0-dev.1 · 六 CLI／七方映射迭代（2026-12-31，开发稿）
 
-> 当前开发版本：`3.0.0-dev.0`。声明支持 DSH `>=0.3.0-rc.4 <0.5.0-0`、Node.js `>=22`。本版落地六路运行时、逐 Host 设置事务、离线迁移工具、设置页与插件本地隔离 CLI 工具链。三路 API 已按官方已配置供应商运行并通过真实调用；cc1 官方登录仍缺可启动的 `claude` 可执行文件。
+> 当前开发版本：`3.0.0-dev.1`。声明支持 DSH `>=0.3.0-rc.4 <0.5.0-0`、Node.js `>=22`。本版落地六路运行时、逐 Host 设置事务、离线迁移工具、设置页与插件本地隔离 CLI 工具链。三路 API 已按官方已配置供应商运行并通过真实调用；cc1 官方登录仍缺可启动的 `claude` 可执行文件。
 
 ### 六路与 Advisor 称呼
 
@@ -40,7 +40,7 @@
    - `node scripts/migrate-sessions.mjs migrate --write --state-dir "<实际 DSH_HOME>\advisor-orchestrator"`：自动备份旧表，原子生成 `sessions.v2.json`，不改旧 v1。
    - `node scripts/migrate-sessions.mjs verify --state-dir "<实际 DSH_HOME>\advisor-orchestrator"`：逐项核对旧 `codexThreadId`→`lanes.codex1.nativeId`、旧 `antigravity.conversationId`→`lanes.agy1.nativeId`，写入已验证标记；新四路必须为空。
    - 只有 verify 通过才启动/显式重载新版本；用原 `codex_continue`、`antigravity_consult` 确认仍续到各自旧 native 会话。verify 失败不启动新版本、不删除备份。新版本发现未迁移旧表返回 `MIGRATION_REQUIRED`；回滚后旧表又变或目标哈希不符返回 `MIGRATION_DIVERGED`／`MIGRATION_UNVERIFIED`，不静默覆盖。
-4. 启动后打开“Advisor CLI 设置”：三条官方登录态（codex1、agy1、cc1）使用右对齐胶囊开关，切换后立即保存并应用；三张 API 卡只显示“供应商”下拉菜单与“保存并应用”按钮。下拉仅枚举官方 DSH 设置中已配置、且协议匹配的供应商（选项只显示展示名），插件从所选供应商读取 API 地址、协议和 `apiKeyEnv` 别名，解析中央凭据并物化到目标 CLI；只有 `configApplyState=applied` 且 `appliedRevision=desiredRevision` 才算已应用。页面不显示模型、写作模型、Base URL、鉴权方式或凭据输入框，并提供“刷新状态”按钮。
+4. 启动后打开“Advisor CLI 设置”：三条官方登录态（codex1、agy1、cc1）使用右对齐胶囊开关，切换后立即保存并应用；三张 API 卡只显示“供应商”下拉菜单与“保存并应用”按钮。下拉枚举官方 DSH 设置中已配置、且按当前登记模型 ID／显示名命中该家族关键词的供应商（ChatGPT：`ChatGPT`／`GPT`／`OpenAI`／`Codex`／`Astra`／`Sol`／`Luna`／`Terra`；Gemini：`Gemini`／`Google`／`Antigravity`／`AGY`／`Carbon`／`Neon`／`Hydrogen`／`Helium`；Claude：`Claude`／`Anthropic`／`Claude Code`／`Fable`／`Haiku`／`Opus`／`Sonnet`；不区分大小写，数字与版本号不作为关键词；任一登记模型命中任一关键词即显示，选项只显示展示名；每次展开下拉会重新读取官方配置），插件从所选供应商读取 API 地址、协议和 `apiKeyEnv` 别名，解析中央凭据并物化到目标 CLI；协议或模型不匹配由 CLI 侧在调用时报错；只有 `configApplyState=applied` 且 `appliedRevision=desiredRevision` 才算已应用。页面不显示模型、写作模型、Base URL、鉴权方式或凭据输入框，并提供“刷新状态”按钮。
 5. 回滚：旧 2.2.5 仍读未变的 `sessions.json`；新版本写到 v2 的新历史旧版看不到，回滚前备份 v2。回滚旧版继续产生新 v1 历史后，再次升级必须处理分叉，不能直接套用旧 v2。
 
 ### 中央凭据、官方供应商与 API 卫生
@@ -65,15 +65,15 @@
 
 1. 记录工具名、显式 `cli`、错误码与 invocation ID；不要粘贴 API Key/token 或中央凭据值。
 2. 打开设置页或只读调用 `adv_lanes`，检查目标 lane 的 `enabled`、`status`、`desiredRevision`、`appliedRevision`、`configApplyState`、`lastApplyError`，以及官方供应商关联与中央凭据引用是否已就绪。只有 `applied` 且两个 revision 相等才是已应用；仅有“已保存”不算。
-3. 若 `pending/stale/failed`：在设置页重新选择官方供应商并点击“保存并应用”。若 `API_PROVIDER_NOT_FOUND`／`API_PROTOCOL_MISMATCH`，该供应商不在官方配置中或协议与 lane 不匹配；若 `CREDENTIAL_REF_MISSING`，确认供应商的 `apiKeyEnv` 别名在中央凭据 `refs:` 中存在；若模型不可用，由 CLI 侧选择可用模型或在调用时传入 CLI 支持的模型参数，插件不保存模型设置。缺 CLI 先准备工具链；刚热载宿主代码则在无在跑 ADV 的维护窗口显式重载/重启，再检查并应用。
+3. 若 `pending/stale/failed`：在设置页重新选择官方供应商并点击“保存并应用”。若 `API_PROVIDER_NOT_FOUND`，该供应商不在官方配置中；若 `CREDENTIAL_REF_MISSING`，确认供应商的 `apiKeyEnv` 别名在中央凭据 `refs:` 中存在；供应商协议或模型不匹配时由 CLI 侧在调用时报错，插件不在选择或应用阶段按协议拦截；若模型不可用，由 CLI 侧选择可用模型或在调用时传入 CLI 支持的模型参数，插件不保存模型设置。缺 CLI 先准备工具链；刚热载宿主代码则在无在跑 ADV 的维护窗口显式重载/重启，再检查并应用。
 4. 若 `LOGIN_REQUIRED/未认证` 或 `CLAUDE_SPAWN_FAILED`：分别属于登录态 lane 的认证或可执行文件问题，不要当 API 路，也不要偷偷切到同品牌另一 lane。cc1 当前登录态未验证或找不到 `claude` 时，`claude_quota` 返回 unavailable／`LOGIN_REQUIRED` 属预期，不阻断其他路；cc1 侧栏仍固定显示额度条，刷新结果原子写入 `quota-claude-code.json`。
 5. 应用成功后再调用原工具一次；仍失败则保留脱敏状态交给维护者，不循环轰炸。
 
 ### 验证与开发边界
 
-- `npm run check` 通过；`npm test` 通过：legacy 47/47 + node suites 67/67（共 114；含六路显示投影、Claude 额度 NaN／不可用刷新与刷新脚本、`/quota` 合并、六页渲染与 1/2 对等性、legacy→v2 桥接与 v2 失败错误行；并新增 P0 四批回归：通道授权与新鲜适配器/凭据轮换、物化配置漂移、apply 存储预检与源冻结、六路 cwd 矩阵与规范化根目录拒绝、契约注入与 ORC 待命闸门、legacy v2 读写存储重载续聊、运行中/取消/定向取消/退出回收与重载竞争、apply().dispose 中止 multi、活动 invocation 所有权保护、工作区失效后 get/wait/cancel、回收失败持久化与有界等待、abort 后迟到结果、取消错误渲染、迁移 fresh pending 恢复/连续故障/运行时 verify、持久化失败可见性、更新器并发/版本核对/回滚失败保留/busy 重试、legacy 持久化失败可见性与重试恢复、悬挂回收 Promise 跟踪、Windows 单根分隔符 cwd 拒绝、Claude stdin 长文与 cwd 拒绝）。rc2 实机三路 API 已应用（codex2→`scai-chatgpt` 4/4、agy2→`scai-gemini` 5/5、cc2→`scai-claude` 6/6），设置文件与插件目录扫描无真实凭据值。
+- `npm run check` 通过；`npm test`（非 cli-updater 套件）通过：legacy 47/47 + node 62/62（共 109；cli-updater 9 项沿用此前通过，本轮未重跑以避免火绒假 Claude 弹窗；含六路显示投影、Claude 额度 NaN／不可用刷新与刷新脚本、`/quota` 合并、六页渲染与 1/2 对等性、legacy→v2 桥接与 v2 失败错误行；并新增 P0 四批回归：通道授权与新鲜适配器/凭据轮换、物化配置漂移、apply 存储预检与源冻结、六路 cwd 矩阵与规范化根目录拒绝、契约注入与 ORC 待命闸门、legacy v2 读写存储重载续聊、运行中/取消/定向取消/退出回收与重载竞争、apply().dispose 中止 multi、活动 invocation 所有权保护、工作区失效后 get/wait/cancel、回收失败持久化与有界等待、abort 后迟到结果、取消错误渲染、迁移 fresh pending 恢复/连续故障/运行时 verify、持久化失败可见性、更新器并发/版本核对/回滚失败保留/busy 重试、legacy 持久化失败可见性与重试恢复、悬挂回收 Promise 跟踪、Windows 单根分隔符 cwd 拒绝、Claude stdin 长文与 cwd 拒绝）。rc2 实机三路 API 已应用（codex2→`scai-chatgpt` 4/4、agy2→`scai-gemini` 5/5、cc2→`scai-claude` 6/6），设置文件与插件目录扫描无真实凭据值。
 - 真实调用“请只回复 hello world”：codex1（官方 app-server 适配器直调）、codex2、agy2（修复 Antigravity `/v1beta` 重复拼接后）、cc2 均返回 `hello world`；agy1 官方 CLI 返回个人额度 `RESOURCE_EXHAUSTED`（429，约 135h44m 后重置）；cc1 启用后返回 `CLAUDE_SPAWN_FAILED: spawn claude ENOENT`（尚未到登录认证阶段）。
-- 随包技能已由草稿修订并投放为契约 **2026-12-30.4**（技能目录 home `skills/advisor-orchestrator-modes` 与插件 `assets/advisor-orchestrator-modes` 树哈希均为 `117937758889c241df99e9d1589847171bf98057a593887132937662e0fc0217`，五文件合计 89,997 字节，记录 `.sandbox/hotdoc-records/advisor-orchestrator-modes-20261230-154053.json`）；含六路工具、子代理 ADV 仅临时替代且不得升格 ORC、CLI1 额度用完后优先切 CLI2、Gemini 写作审阅需用户显式要求、Claude 中文场景与无需自备等修正；本版修订 ADV 模型选择与任务分流：ChatGPT 只用当时最新 Astra；合规的操作型咨询／取证可降为中（medium），其余维持 xhigh 或 max；禁止请求 ADV 代做纯操作型与纯文本生成（指根据提示直接写作／从零起草成文）任务，改由 cOPE／子代理承担（Pro 类型重型任务优先常驻 sOPE，即使无并发；并行／并发或符合§3.2条件时按需拉起 nOPE）；段落润色、措辞检查／替换、改写表达等属审阅任务常规操作，归 ADV 一般审阅。
+- 随包技能已由草稿修订并投放为契约 **2026-12-30.5**（技能目录 home `skills/advisor-orchestrator-modes` 与插件 `assets/advisor-orchestrator-modes` 树哈希均为 `b5fccbdd2d4ac63dfed9c51aff94964f06f979de3c3dc3e3874a862934aa2e61`，五文件合计 89,997 字节，记录 `.sandbox/hotdoc-records/advisor-orchestrator-modes-20261231-035605.json`）；含六路工具、子代理 ADV 仅临时替代且不得升格 ORC、CLI1 额度用完后优先切 CLI2、Gemini 写作审阅需用户显式要求、Claude 中文场景与无需自备等修正；本版同步 API 路按登记模型家族关键词过滤（协议不匹配由 CLI 报错）；ADV 模型选择与任务分流：ChatGPT 只用当时最新 Astra；合规的操作型咨询／取证可降为中（medium），其余维持 xhigh 或 max；禁止请求 ADV 代做纯操作型与纯文本生成（指根据提示直接写作／从零起草成文）任务，改由 cOPE／子代理承担（Pro 类型重型任务优先常驻 sOPE，即使无并发；并行／并发或符合§3.2条件时按需拉起 nOPE）；段落润色、措辞检查／替换、改写表达等属审阅任务常规操作，归 ADV 一般审阅。
 - 六路侧栏均已接入 `/display` 的 `lanes` 投影：legacy codex1/agy1 的持久化读写经 `lib/legacy-bridge.js` 使用 `sessions.v2.json` 的 `lanes.codex1/agy1`（不改迁移源 `sessions.json`），重启后恢复 native 映射与 journal 并继续原会话；`/display` 优先读取 v2 的 legacy lanes，修复 v2 存在时 legacy 页面空白与当前消息不显示的问题。v2 codex2/agy2/cc1/cc2 来自 `sessions.v2.json` 与运行时活动状态，失败/取消时也写入 lane 记录与错误行。cc1 真实登录余额未验，当前额度刷新写 unavailable／`LOGIN_REQUIRED`，只通过 NaN／不可用静态测试；Claude 额度默认未注入真实 `queryClaude`，真实官方查询未接入。设置页与六路侧栏通过渲染级契约测试，未做浏览器截图复验。
 - 热载：只改 `lib/client.js` 可由 rc.2 客户端 HMR 替换；修改宿主文件需无 ADV 运行窗口显式重载/重启，不能假设保存即生效。
 

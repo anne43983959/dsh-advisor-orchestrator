@@ -5,7 +5,7 @@ description: Advisor（顾问）协作及 Orchestrator（指挥）协作临时�
 
 # Advisor协作及 Orchestrator协作临时升格操作指南
 
-> 契约版本：**2026-12-30.4**。本指南是共同共识、名词解释与索引；角色全称、简称及模式先在第 1 章定义。cOPE 与 ADV 首轮都读本文，双方共同规则只写在这里。附件只有四份：操作员／顾问各自常态读入卷一，仅进入 ORC模式时按需读卷二；角色附件不复写本文。
+> 契约版本：**2026-12-30.5**。本指南是共同共识、名词解释与索引；角色全称、简称及模式先在第 1 章定义。cOPE 与 ADV 首轮都读本文，双方共同规则只写在这里。附件只有四份：操作员／顾问各自常态读入卷一，仅进入 ORC模式时按需读卷二；角色附件不复写本文。
 >
 > Advisor 首轮、新线程、模式切换或契约升级时由宿主自动注入本指南并附当前角色卷；cOPE 另常读卷一，仅 ORC模式读卷二。
 
@@ -27,7 +27,7 @@ description: Advisor（顾问）协作及 Orchestrator（指挥）协作临时�
 
 **补载**：`tool_search({ query: "codex_consult codex_continue codex_wait codex_interject codex_cancel codex_get codex_status antigravity_consult claude_consult claude_quota adv_lanes" })`　**释放**：`tool_unload({ names: ["codex_consult", "codex_continue", "codex_wait", "codex_interject", "codex_cancel", "codex_get", "codex_status", "antigravity_consult", "claude_consult", "claude_quota", "adv_lanes"] })`（收工可 `tool_unload({})` 清空）　**核对**：`tool_inventory({})` 看 `loaded`／`headroom`；空查询 `tool_search({ query: "" })` 是权威目录。目录变化先改表；不臆造目录外工具。
 
-**六路与选路（2026-12-30.4）**：`codex1/2`→ChatGPT、`agy1/2`→Gemini、`cc1/2`→Claude；`*1` 官方登录、`*2` 自定义 API。API 路只选官方已配置且协议匹配的供应商。插件设置文件只持久化供应商代号与运行状态；隔离 CLI 的物化配置及应用记录可按运行需要保存非密钥参数（供应商地址、凭据别名、鉴权方式），原始密钥不写入这些配置，调用时从中央凭据解析并注入目标进程。模型由 CLI／官方供应商侧处理。Codex 可按调用传 `model`／`reasoning_effort`，其余 API 路不伪造选模。不同 lane 隔离，不可用不静默切换。
+**六路与选路（2026-12-30.5）**：`codex1/2`→ChatGPT、`agy1/2`→Gemini、`cc1/2`→Claude；`*1` 官方登录、`*2` 自定义 API。API 路只选官方已配置且登记模型命中家族关键词的供应商；协议不匹配由 CLI 报错。插件设置文件只持久化供应商代号与运行状态；隔离 CLI 的物化配置及应用记录可保存非密钥参数（供应商地址、凭据别名、鉴权方式），原始密钥不写入这些配置，调用时从中央凭据解析并注入目标进程。模型由 CLI／官方供应商侧处理。Codex 可按调用传 `model`／`reasoning_effort`。不同 lane 隔离，不可用不静默切换。
 
 ## 1. 我们是谁，向谁负责（角色与模式名词解释）
 

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SettingsStore, readCentralCredential } from '../lib/settings-store.js';
-import { discoverOfficialProviders, parseOfficialProviders } from '../lib/official-providers.js';
+import { discoverOfficialProviders, parseOfficialProviders, providerFamilies, PROVIDER_FAMILY_KEYWORDS } from '../lib/official-providers.js';
 import { migrateWrite, verifyMigration, planMigration, loadVerifiedV2, persistV2, V2_PENDING_FILE, V2_FILE, MARKER_FILE } from '../lib/migration-core.js';
 import { MultiLaneRuntime } from '../lib/lane-runtime.js';
 import { ClaudeQuotaMonitor } from '../lib/claude-quota.js';
@@ -33,13 +33,13 @@ function writeCentral(root, refs) {
 }
 
 const DEFAULT_PROVIDERS = [
-  { id: 'test-chatgpt', displayName: 'Test ChatGPT', api: 'openai-responses', apiKeyEnv: 'UNIT_TEST_CHATGPT_REF', baseURL: 'https://api.unit.test/v1', entryId: 'llm-pi-ai-test-chatgpt' },
-  { id: 'test-chatgpt-alt', displayName: 'Test ChatGPT Alt', api: 'openai-responses', apiKeyEnv: 'UNIT_TEST_CHATGPT_ALT_REF', baseURL: 'https://alt.unit.test/v1', entryId: 'llm-pi-ai-test-chatgpt-alt' },
-  { id: 'test-chatgpt-nokey', displayName: 'Test ChatGPT No Key', api: 'openai-responses', apiKeyEnv: 'UNIT_TEST_MISSING_REF', baseURL: 'https://nokey.unit.test/v1', entryId: 'llm-pi-ai-test-chatgpt-nokey' },
-  { id: 'test-gemini', displayName: 'Test Gemini', api: 'google-generative-ai', apiKeyEnv: 'UNIT_TEST_GEMINI_REF', baseURL: 'https://api.unit.test/v1beta', entryId: 'llm-pi-ai-test-gemini' },
-  { id: 'test-claude', displayName: 'Test Claude', api: 'anthropic-messages', apiKeyEnv: 'UNIT_TEST_CLAUDE_REF', baseURL: 'https://api.unit.test', entryId: 'llm-pi-ai-test-claude' },
-  { id: 'test-claude-alt', displayName: 'Test Claude Alt', api: 'anthropic-messages', apiKeyEnv: 'UNIT_TEST_CLAUDE_ALT_REF', baseURL: 'https://alt.unit.test', entryId: 'llm-pi-ai-test-claude-alt' },
-  { id: 'test-completions', displayName: 'Test Completions', api: 'openai-completions', apiKeyEnv: 'UNIT_TEST_COMPLETIONS_REF', baseURL: 'https://api.unit.test', entryId: 'llm-pi-ai-test-completions' },
+  { id: 'test-chatgpt', displayName: 'Test ChatGPT', api: 'openai-responses', apiKeyEnv: 'UNIT_TEST_CHATGPT_REF', baseURL: 'https://api.unit.test/v1', entryId: 'llm-pi-ai-test-chatgpt', models: [{ id: 'gpt-6.3-astra' }] },
+  { id: 'test-chatgpt-alt', displayName: 'Test ChatGPT Alt', api: 'openai-responses', apiKeyEnv: 'UNIT_TEST_CHATGPT_ALT_REF', baseURL: 'https://alt.unit.test/v1', entryId: 'llm-pi-ai-test-chatgpt-alt', models: [{ id: 'gpt-6.2-sol' }] },
+  { id: 'test-chatgpt-nokey', displayName: 'Test ChatGPT No Key', api: 'openai-responses', apiKeyEnv: 'UNIT_TEST_MISSING_REF', baseURL: 'https://nokey.unit.test/v1', entryId: 'llm-pi-ai-test-chatgpt-nokey', models: [{ id: 'gpt-6.1-terra' }] },
+  { id: 'test-gemini', displayName: 'Test Gemini', api: 'google-generative-ai', apiKeyEnv: 'UNIT_TEST_GEMINI_REF', baseURL: 'https://api.unit.test/v1beta', entryId: 'llm-pi-ai-test-gemini', models: [{ id: 'gemini-4-hydrogen' }] },
+  { id: 'test-claude', displayName: 'Test Claude', api: 'anthropic-messages', apiKeyEnv: 'UNIT_TEST_CLAUDE_REF', baseURL: 'https://api.unit.test', entryId: 'llm-pi-ai-test-claude', models: [{ id: 'claude-fable-5-2' }] },
+  { id: 'test-claude-alt', displayName: 'Test Claude Alt', api: 'anthropic-messages', apiKeyEnv: 'UNIT_TEST_CLAUDE_ALT_REF', baseURL: 'https://alt.unit.test', entryId: 'llm-pi-ai-test-claude-alt', models: [{ id: 'claude-opus-5' }] },
+  { id: 'test-completions', displayName: 'Test Completions', api: 'openai-completions', apiKeyEnv: 'UNIT_TEST_COMPLETIONS_REF', baseURL: 'https://api.unit.test', entryId: 'llm-pi-ai-test-completions', models: [{ id: 'deepseek-flash', name: 'DeepSeek-V4.1-Flash' }] },
 ];
 
 const DEFAULT_REFS = {
@@ -52,7 +52,8 @@ const DEFAULT_REFS = {
 };
 
 function providerYaml(p, prefix = '') {
-  return prefix + [
+  const models = Array.isArray(p.models) && p.models.length ? p.models : [{ id: 'ignored-model-id' }];
+  const lines = [
     '- id: ' + p.entryId,
     '  name: "@deepseek-ai/dsh-llm-pi-ai/provider"',
     '  config:',
@@ -62,9 +63,14 @@ function providerYaml(p, prefix = '') {
     '    api: ' + p.api,
     '    baseURL: ' + p.baseURL,
     '    models:',
-    '      - id: ignored-model-id',
-    '    reasoning: medium',
-  ].join('\n' + prefix);
+  ];
+  for (const m of models) {
+    lines.push('      - id: ' + m.id);
+    if (m.name) lines.push('        name: ' + m.name);
+    if (m.displayName) lines.push('        displayName: ' + m.displayName);
+  }
+  lines.push('    reasoning: medium');
+  return lines.map(line => prefix + line).join('\n');
 }
 
 function writeOfficialProviders(root, providers = DEFAULT_PROVIDERS) {
@@ -116,17 +122,43 @@ test('provider discovery enumerates official pi-ai provider aliases, deduplicate
     assert.equal(discovered.find((p) => p.id === 'test-chatgpt').apiKeyEnv, 'UNIT_TEST_CHATGPT_REF');
     assert.equal(discovered.find((p) => p.id === 'test-gemini').api, 'google-generative-ai');
     assert.equal(discovered.find((p) => p.id === 'test-completions').api, 'openai-completions');
+    assert.deepEqual(discovered.find((p) => p.id === 'test-chatgpt').models, [{ id: 'gpt-6.3-astra' }]);
+    assert.deepEqual(discovered.find((p) => p.id === 'test-gemini').models, [{ id: 'gemini-4-hydrogen' }]);
     const st = mkSettings(root);
     const pub = st.publicState();
     assert.equal(pub.providers.length, DEFAULT_PROVIDERS.length);
     assert.equal(pub.providers.find((p) => p.id === 'test-chatgpt').display_name, 'Test ChatGPT');
     assert.equal(pub.providers.find((p) => p.id === 'test-chatgpt').api, 'openai-responses');
+    assert.deepEqual(pub.providers.find((p) => p.id === 'test-chatgpt').families, ['codex']);
+    assert.deepEqual(pub.providers.find((p) => p.id === 'test-gemini').families, ['antigravity']);
+    assert.deepEqual(pub.providers.find((p) => p.id === 'test-claude').families, ['claude']);
+    assert.deepEqual(pub.providers.find((p) => p.id === 'test-completions').families, []);
     assert(!JSON.stringify(pub.providers).includes('baseURL'));
     assert(!JSON.stringify(pub).includes('api.unit.test'));
     assert(!JSON.stringify(pub).includes('UNIT_TEST_CHATGPT_REF'));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+
+test('provider family keyword matching is case-insensitive and ignores digit-only model names', () => {
+  assert.deepEqual(PROVIDER_FAMILY_KEYWORDS.codex, ['ChatGPT', 'GPT', 'OpenAI', 'Codex', 'Astra', 'Sol', 'Luna', 'Terra']);
+  assert.deepEqual(PROVIDER_FAMILY_KEYWORDS.antigravity, ['Gemini', 'Google', 'Antigravity', 'AGY', 'Carbon', 'Neon', 'Hydrogen', 'Helium']);
+  assert.deepEqual(PROVIDER_FAMILY_KEYWORDS.claude, ['Claude', 'Anthropic', 'Claude Code', 'Fable', 'Haiku', 'Opus', 'Sonnet']);
+  for (const keywords of Object.values(PROVIDER_FAMILY_KEYWORDS)) for (const keyword of keywords) assert.equal(/[0-9]/.test(keyword), false);
+  assert.deepEqual(providerFamilies({ models: [{ id: 'gpt-6.3-astra' }] }), ['codex']);
+  assert.deepEqual(providerFamilies({ models: [{ id: 'X-LUNA-1' }] }), ['codex']);
+  assert.deepEqual(providerFamilies({ models: [{ name: 'Model by OpenAI' }] }), ['codex']);
+  assert.deepEqual(providerFamilies({ models: [{ displayName: 'Codex auto review' }] }), ['codex']);
+  assert.deepEqual(providerFamilies({ models: [{ id: 'gemini-4-hydrogen' }] }), ['antigravity']);
+  assert.deepEqual(providerFamilies({ models: [{ id: 'x-agy-model' }] }), ['antigravity']);
+  assert.deepEqual(providerFamilies({ models: [{ name: 'Google Antigravity' }] }), ['antigravity']);
+  assert.deepEqual(providerFamilies({ models: [{ id: 'claude-fable-5-2' }] }), ['claude']);
+  assert.deepEqual(providerFamilies({ models: [{ name: 'Anthropic Claude Code' }] }), ['claude']);
+  assert.deepEqual(providerFamilies({ models: [{ id: 'deepseek-flash', name: 'DeepSeek-V4.1-Flash' }] }), []);
+  assert.deepEqual(providerFamilies({ models: [{ id: '6.3-5-2' }] }), []);
+  assert.deepEqual(providerFamilies({}), []);
 });
 
 test('settings store selects only official provider aliases; no independent API URL, model, writing model, auth mode or credential field', () => {
@@ -142,7 +174,6 @@ test('settings store selects only official provider aliases; no independent API 
     }
     assert.throws(() => st.saveApi('cc2', {}), (e) => e.code === 'PROVIDER_REQUIRED');
     assert.throws(() => st.saveApi('cc2', { provider_id: 'no-such-provider' }), (e) => e.code === 'API_PROVIDER_NOT_FOUND');
-    assert.throws(() => st.saveApi('codex2', { provider_id: 'test-gemini' }), (e) => e.code === 'API_PROTOCOL_MISMATCH');
     assert.throws(() => st.saveApi('codex2', { provider_id: 'test-chatgpt-nokey' }), (e) => e.code === 'CREDENTIAL_REF_MISSING');
 
     let pub = st.saveApi('cc2', { provider_id: 'test-claude' });
@@ -211,6 +242,29 @@ test('settings store selects only official provider aliases; no independent API 
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('settings store allows cross-protocol official providers and leaves protocol errors to CLI runtime', () => {
+  const root = temp('settings-cross-protocol');
+  try {
+    writeFixture(root);
+    const st = mkSettings(root);
+    const saved = st.saveApi('codex2', { provider_id: 'test-gemini' }, { requireApply: true });
+    assert.equal(saved.custom.codex2.provider_id, 'test-gemini');
+    assert.equal(saved.custom.codex2.provider.api, 'google-generative-ai');
+    assert.equal(saved.custom.codex2.configured, true);
+    assert.equal(saved.lanes.codex2.configApplyState, 'applied');
+    assert.equal(saved.lanes.codex2.appliedRevision, saved.lanes.codex2.desiredRevision);
+    const config = fs.readFileSync(path.join(root, 'local/hosts/testhost/homes/codex2/config.toml'), 'utf8');
+    assert.match(config, /base_url = "https:\/\/api\.unit\.test\/v1beta"/);
+    assert.match(config, /wire_api = "responses"/);
+    const applied = JSON.parse(fs.readFileSync(path.join(root, 'local/hosts/testhost/homes/codex2/advisor-applied.json'), 'utf8'));
+    assert.equal(applied.providerId, 'test-gemini');
+    assert.equal(applied.providerApi, 'google-generative-ai');
+    assert.equal(st.configFor('codex2').provider_api, 'google-generative-ai');
+    assert.equal(st.enabled('codex2'), true);
+    st.verifyApplied('codex2');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test('save-and-apply route selects an official provider, rejects raw keys and switches apply immediately', async () => {
@@ -457,7 +511,14 @@ test('client settings renders right-aligned pill switches, official-provider dro
   assert.equal(settingsCode.includes("action:'clear-api-provider'"), true);
   assert.equal(settingsCode.includes('provider_id'), true);
   assert.equal(settingsCode.includes('data.providers'), true);
-  assert.equal(settingsCode.includes('p.api === item.protocol'), true);
+  assert.equal(settingsCode.includes('p.api === item.protocol'), false);
+  assert.equal(settingsCode.includes('p.families.indexOf(item.family) !== -1'), true);
+  assert.equal(settingsCode.includes("family:'codex'"), true);
+  assert.equal(settingsCode.includes("family:'antigravity'"), true);
+  assert.equal(settingsCode.includes("family:'claude'"), true);
+  assert.equal(settingsCode.includes('refreshProviders'), true);
+  assert.equal(settingsCode.includes('toggleProviderMenu'), true);
+  assert.equal(settingsCode.includes("cache:'no-store'"), true);
   assert.equal(settingsCode.includes('请选择官方已配置的供应商'), true);
   assert.equal(settingsCode.includes('(p.display_name || p.id) + \' · \' + p.id'), false);
   assert.equal(settingsCode.includes('刷新状态'), true);
@@ -479,7 +540,7 @@ test('client settings renders right-aligned pill switches, official-provider dro
   let loaded;
   const window = { __ModuleLoader__: { load(spec) { loaded = spec; } } };
   new Function('window', code)(window);
-  const ReactStub = { createElement(...args) { return args; }, useState(value) { return [value, () => {}]; }, useEffect() {} };
+  const ReactStub = { createElement(...args) { return args; }, useState(value) { return [value, () => {}]; }, useEffect() {}, useRef(value) { return { current: value }; } };
   const mod = loaded.factory((id) => { if (id === 'react') return ReactStub; throw new Error('unexpected module ' + id); });
   const tree = mod.components.AdvisorSettingsPage();
   const collected = [];
@@ -497,11 +558,14 @@ test('client settings renders right-aligned pill switches, official-provider dro
     assert.equal(sw[2][0], 'span');
     assert.equal(sw[2][1].className, 'dao-set-thumb');
   }
-  const selects = collected.filter((node) => node[0] === 'select');
-  assert.equal(selects.length, 3);
-  for (const select of selects) {
-    assert.equal(select[1].className, 'dao-set-input');
-    assert.equal(select[1].disabled, true);
+  assert.equal(collected.filter((node) => node[0] === 'select').length, 0);
+  const providerTriggers = collected.filter((node) => node[0] === 'button' && node[1] && String(node[1].className || '').includes('dao-set-select-trigger'));
+  assert.equal(providerTriggers.length, 3);
+  for (const trigger of providerTriggers) {
+    assert.equal(trigger[1].className, 'dao-set-input dao-set-select-trigger');
+    assert.equal(trigger[1].disabled, true);
+    assert.equal(trigger[1]['aria-haspopup'], 'listbox');
+    assert.equal(trigger[1]['aria-expanded'], 'false');
   }
   assert.equal(collected.filter((node) => node[0] === 'input').length, 0);
   const saveButtons = collected.filter((node) => node[0] === 'button' && node.slice(2).includes('保存并应用'));
@@ -513,6 +577,80 @@ test('client settings renders right-aligned pill switches, official-provider dro
   const updateButtons = collected.filter((node) => node[0] === 'button' && node.slice(2).includes('检查更新'));
   assert.equal(updateButtons.length, 1);
   assert.equal(updateButtons[0][1].disabled, true);
+});
+
+
+test('cli-settings GET discovers official provider changes without recreating the settings store', async () => {
+  const root = temp('provider-refresh');
+  try {
+    writeFixture(root);
+    const store = mkSettings(root);
+    const url = 'http://localhost/api/dsh-advisor-orchestrator/cli-settings';
+    const read = async () => await (await handleCliSettingsRequest(new Request(url), store)).json();
+    let body = await read();
+    assert.equal(body.ok, true);
+    assert.equal(body.providers.some(p => p.id === 'test-chatgpt'), true);
+    assert.equal(body.providers.some(p => p.id === 'test-gemini'), true);
+    writeOfficialProviders(root, [...DEFAULT_PROVIDERS, { id: 'new-official-provider', displayName: 'New Official Provider', api: 'openai-responses', apiKeyEnv: 'UNIT_TEST_CHATGPT_REF', baseURL: 'https://new.unit.test/v1', entryId: 'llm-pi-ai-new-official-provider' }]);
+    body = await read();
+    assert.equal(body.providers.some(p => p.id === 'new-official-provider' && p.display_name === 'New Official Provider'), true);
+    assert.equal(body.providers.some(p => p.id === 'test-chatgpt'), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('client settings refreshes official providers when the provider dropdown is opened', async () => {
+  const code = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8');
+  let loaded; new Function('window', code)({ __ModuleLoader__: { load(spec) { loaded = spec; } } });
+  const states = []; const refs = []; const effects = []; let stateI = 0; let refI = 0;
+  const ReactStub = {
+    Fragment: 'fragment', createElement(...args) { return args; },
+    useState(value) { const i = stateI++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; },
+    useRef(value) { const i = refI++; if (!(i in refs)) refs[i] = { current: value }; return refs[i]; },
+    useEffect(fn) { effects.push(fn); }, useLayoutEffect() {}
+  };
+  const mod = loaded.factory(id => { if (id === 'react') return ReactStub; throw new Error('unexpected module ' + id); });
+  function render() { stateI = 0; refI = 0; return mod.components.AdvisorSettingsPage(); }
+  function walk(node, fn) { if (!node) return; if (Array.isArray(node)) { if (typeof node[0] === 'string' && node[1] && typeof node[1] === 'object' && !Array.isArray(node[1])) { fn(node); for (let i = 2; i < node.length; i += 1) walk(node[i], fn); } else for (const child of node) walk(child, fn); } }
+  function collect(tree, pred) { const out = []; walk(tree, node => { if (pred(node)) out.push(node); }); return out; }
+  function textOf(node) { if (typeof node === 'string') return node; if (!Array.isArray(node)) return ''; if (typeof node[0] === 'string' && node[1] && typeof node[1] === 'object' && !Array.isArray(node[1])) return node.slice(2).map(textOf).join(''); return node.map(textOf).join(''); }
+  const byClass = (tree, cls) => collect(tree, node => { const c = node[1] && node[1].className; return typeof c === 'string' && c.split(' ').includes(cls); });
+  const payload = providers => ({ ok: true, version: 1, revision: 1, desiredRevision: 1, host: { hostKey: 'h', profile: 'web', localRoot: 'C:/host' }, providers, login: { codex1: { enabled: true }, agy1: { enabled: true }, cc1: { enabled: true } }, custom: { codex2: { provider_id: 'test-chatgpt', provider: { id: 'test-chatgpt', display_name: 'Old ChatGPT', api: 'openai-responses' }, configured: true }, agy2: null, cc2: null }, lanes: { codex1: { enabled: true, configApplyState: 'applied', desiredRevision: 0, appliedRevision: 0 }, agy1: { enabled: true, configApplyState: 'applied', desiredRevision: 0, appliedRevision: 0 }, cc1: { enabled: true, configApplyState: 'applied', desiredRevision: 0, appliedRevision: 0 }, codex2: { enabled: true, configApplyState: 'applied', desiredRevision: 1, appliedRevision: 1 }, agy2: { enabled: false, configApplyState: 'pending', desiredRevision: 0, appliedRevision: 0 }, cc2: { enabled: false, configApplyState: 'pending', desiredRevision: 0, appliedRevision: 0 } }, updates: { checking: false, items: [] } });
+  const first = payload([{ id: 'test-chatgpt', display_name: 'Old ChatGPT', api: 'openai-responses', families: ['codex'] }]);
+  const second = payload([{ id: 'test-chatgpt', display_name: 'Old ChatGPT', api: 'openai-responses', families: ['codex'] }, { id: 'new-chatgpt', display_name: 'New ChatGPT', api: 'openai-responses', families: ['codex'] }, { id: 'new-gemini', display_name: 'New Gemini', api: 'google-generative-ai', families: ['antigravity'] }]);
+  const calls = []; const queue = [first, second]; const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => { calls.push({ url, options }); const body = queue.shift(); if (!body) throw new Error('unexpected fetch'); return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }); };
+  try {
+    let tree = render();
+    for (const fn of effects.splice(0)) fn();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    tree = render();
+    assert.equal(calls.length, 1);
+    const triggers = () => collect(tree, node => node[0] === 'button' && node[1] && String(node[1].className || '').includes('dao-set-select-trigger'));
+    const codexTrigger = triggers().find(b => String(b[1]['aria-label']).includes('ChatGPT Advisor · 自定义 API1'));
+    assert.ok(codexTrigger);
+    assert.equal(codexTrigger[1].disabled, false);
+    const opening = codexTrigger[1].onClick();
+    tree = render();
+    assert.ok(byClass(tree, 'dao-set-menu-empty').some(node => textOf(node).includes('正在刷新可用供应商')));
+    await opening;
+    for (let i = 0; i < 20 && states[7]; i += 1) await new Promise(resolve => setTimeout(resolve, 0));
+    tree = render();
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].url, '/api/dsh-advisor-orchestrator/cli-settings');
+    assert.equal(calls[1].options.cache, 'no-store');
+    const menu = byClass(tree, 'dao-set-menu')[0];
+    const optionLabels = collect(menu, node => node[0] === 'button' && node[1] && node[1].role === 'option').map(textOf);
+    assert.deepEqual(optionLabels, ['Old ChatGPT', 'New ChatGPT']);
+    const newOption = collect(menu, node => node[0] === 'button' && textOf(node) === 'New ChatGPT')[0];
+    newOption[1].onClick();
+    tree = render();
+    assert.equal(states[3].codex2.provider_id, 'new-chatgpt');
+    assert.equal(byClass(tree, 'dao-set-menu').length, 0);
+    states[0] = payload([]);
+    tree = render();
+    const emptyTrigger = collect(tree, node => node[0] === 'button' && node[1] && String(node[1].className || '').includes('dao-set-select-trigger'))[0];
+    assert.equal(emptyTrigger[1].disabled, false, 'empty provider list must still open to refresh');
+  } finally { globalThis.fetch = originalFetch; }
 });
 
 test('agy2 adapter strips provider v1beta suffix so Antigravity CLI does not duplicate its API path', () => {
@@ -972,9 +1110,9 @@ test('P0-3/P0-4/P0-7 apply tool entry enforces cwd, authorization and injects co
       const secondCall = laneCalls.filter(x => x.cli === 'codex2')[1]; assert.equal(secondCall.opts.threadId, c2done.native_id); assert.ok(secondCall.opts.prompt.startsWith('【续聊｜模式=ADV模式】'));
       const cc = await registered.get('claude_consult').execute({ cli: 'cc2', task_kind: 'advice', prompt: 'hi claude' }, execFor('sid-cc', workDir));
       assert.equal(cc.ok, true); const ccCall = laneCalls.find(x => x.cli === 'cc2'); assert.equal(ccCall.opts.cwd, workDir);
-      assert.ok(ccCall.opts.prompt.startsWith('[Advisor contract 2026-12-30.4 | mode=ADV]')); assert.ok(ccCall.opts.prompt.includes('hi claude'));
+      assert.ok(ccCall.opts.prompt.startsWith('[Advisor contract 2026-12-30.5 | mode=ADV]')); assert.ok(ccCall.opts.prompt.includes('hi claude'));
       const cc2again = await registered.get('claude_consult').execute({ cli: 'cc2', task_kind: 'advice', prompt: 'delta' }, execFor('sid-cc', workDir));
-      assert.equal(cc2again.ok, true); const ccCall2 = laneCalls.filter(x => x.cli === 'cc2')[1]; assert.ok(ccCall2.opts.prompt.startsWith('[Advisor continuation | mode=ADV | contract=2026-12-30.4]')); assert.equal(ccCall2.opts.sessionId, cc.native_id);
+      assert.equal(cc2again.ok, true); const ccCall2 = laneCalls.filter(x => x.cli === 'cc2')[1]; assert.ok(ccCall2.opts.prompt.startsWith('[Advisor continuation | mode=ADV | contract=2026-12-30.5]')); assert.equal(ccCall2.opts.sessionId, cc.native_id);
       service.settings.setLoginEnabled('codex1', false); const beforeLegacy = legacyCalls.length;
       const disabledCodex = await registered.get('codex_consult').execute({ task_kind: 'advice', prompt: 'x' }, execFor('sid-disabled', workDir));
       assert.equal(disabledCodex.error.code, 'CLI_DISABLED'); assert.equal(legacyCalls.length, beforeLegacy);

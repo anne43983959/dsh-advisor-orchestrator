@@ -33,7 +33,7 @@
 - **Codex**：`codex1` 官方登录，`codex2` 自定义 API1；两者均通过 `codex_consult`／`codex_continue`。未传 `cli` 默认 codex1；显式 `cli:"codex2"` 走独立第二份 CLI。`fresh:true` 仅 Codex 支持，在新线程成功启动后替换该会话映射；不要假称 Antigravity 或 Claude 已 fresh。模型／档位仅在工具支持时显式传，未传由 CLI 默认决定。
 - **Antigravity**：`agy1` 官方登录，`agy2` 自定义 API2；`antigravity_consult` 一次运行返回完整结果，同一 DSH 会话续同一 conversation ID，无中途插话；`task_kind` 仅作任务轮廓；API 路模型由 Antigravity CLI／官方供应商侧处理，插件不设独立写作模型。技术性初稿与直接成文由 cOPE／子代理完成，不交 ADV 代写；用户未显式要求时不邀请 Gemini 做写作审阅；仅用户显式要求且加载写作技能后的终稿可送 Gemini（优先氢，氦备选），详见§3.1。
 - **Claude**：`claude_consult` 的 `cli` 必须显式指定 `cc1`（官方登录）或 `cc2`（API3），不静默回退。`cc1` 可能返回 `CLI_DISABLED`、`CLAUDE_SPAWN_FAILED`、`LOGIN_REQUIRED` 等异常；`cc2` 模型由 CLI 侧选择。`claude_quota` 只查 `cc1` 官方余量，`cc2` 不查；未认证返回 unavailable 不阻断其他路。
-- **API 配置口径**：API 路只从官方已配置且协议匹配的供应商下拉选择，不填写 Base URL、模型、写作模型、鉴权方式或凭据别名。模型与默认值由 CLI／官方供应商侧决定；不要要求另配模型，也不要凭旧设置假定模型。
+- **API 配置口径**：API 路只从官方已配置且登记模型命中家族关键词的供应商下拉选择（协议／模型不匹配由 CLI 调用时报错），不填写 Base URL、模型、写作模型、鉴权方式或凭据别名。模型与默认值由 CLI 侧决定。
 
 ### 3.1 模型层级与调用层选模策略（操作员自用）
 
