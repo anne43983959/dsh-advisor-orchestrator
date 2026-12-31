@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本；`1.0.0` 起功能集合闭合并进入正式发布。以下为面向公开发布的变更摘要，更早的 `0.1.0-dev.N` 条目保留为开发史。
 
+## 3.0.0 — 六 CLI／七方映射正式版（2026-12-31）
+
+- **网络与 CLI 状态按钮**：终端控制栏按钮由旧 IP 归属地徽标改为按六个 CLI 页面隔离的内存状态（不写盘、不写 localStorage）；格式 `网络<可用/不可用> · CLI<未启动/已启动>`。自检中灰色禁用并显示 `正在自检`；网络不可用红框红字（无论 CLI 是否启动）；网络可用但 CLI 未启动蓝框蓝字；网络可用且 CLI 已启动绿框绿字。更新触发：侧边栏打开／切换到对应 CLI 页面、CLI running 状态变更、用户点击按钮、当前页面按钮状态缓存缺失／不可用。
+- **浏览器代理探测**：网络探测由浏览器端发起 `fetch(..., {method:'HEAD', mode:'no-cors', cache:'no-store', credentials:'omit'})`（带时间戳避开缓存，4 秒超时中止），走浏览器代理链路，不由宿主 Node 执行 ping。cli1 固定服务商轻量资源：`codex1`→`https://chatgpt.com/robots.txt`、`agy1`→`https://gemini.google.com/robots.txt`、`cc1`→`https://claude.ai/favicon.ico`（避开网页根路径的 Cloudflare 403 与 `Cross-Origin-Resource-Policy: same-origin`）。cli2 每次探测前通过同源 `GET /api/dsh-advisor-orchestrator/network-target?cli=codex2|agy2|cc2` 读取当前所选供应商 `baseURL` 的脱敏 origin（仅 scheme＋host＋port，不含路径／查询／凭据），再对该 origin 发起浏览器代理探测；未选供应商返回 `target:null` 并按不可用处理。旧的 `adv_ip_check` 仍保留为 agent 只读出口归属诊断工具，不驱动该按钮。
+- **验证**：legacy 47/47 + av-multilane 44/44 + 其他非更新器 node 20/20（共 111/111）通过；`cli-updater` 9 项沿用此前通过，本轮未重跑以避免火绒假 Claude 弹窗；`npm run check`、`git diff --check` 通过。
+
 ## 3.0.0-dev.1 — 供应商下拉实时刷新与家族关键词过滤（2026-12-31）
 
 - **设置页供应商下拉**：改为自定义 listbox；每次点击展开先以 `cache:no-store` 拉取最新 `/cli-settings`，再展示可选供应商；匹配列表为空时仍可展开刷新；保留未保存草稿，选择后仅更新 `provider_id`。

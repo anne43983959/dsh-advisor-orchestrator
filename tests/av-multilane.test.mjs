@@ -19,7 +19,7 @@ import { buildDisplayLanes } from '../lib/display-lanes.js';
 import { validateAdvisorArgs, FINITE_COMMANDS, TOOL_PARAMETERS } from '../lib/contract.js';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { apply, handleCliSettingsRequest, handleQuotaRequest, handleDisplayRequest, handleControlRequest, QUOTA_API, DISPLAY_API, API_PREFIX } from '../lib/index.js';
+import { apply, handleCliSettingsRequest, handleQuotaRequest, handleDisplayRequest, handleControlRequest, handleNetworkTargetRequest, NETWORK_TARGET_API, QUOTA_API, DISPLAY_API, API_PREFIX } from '../lib/index.js';
 
 const temp = (tag) => fs.mkdtempSync(path.join(os.tmpdir(), 'adv-v8-' + tag + '-'));
 const mkSettings = (root) => new SettingsStore({ pluginDir: root, dshHome: path.join(root, 'home'), profile: 'web', hostKey: 'testhost' });
@@ -264,6 +264,35 @@ test('settings store allows cross-protocol official providers and leaves protoco
     assert.equal(st.configFor('codex2').provider_api, 'google-generative-ai');
     assert.equal(st.enabled('codex2'), true);
     st.verifyApplied('codex2');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+
+test('network target returns sanitized current-provider origin for API lanes and follows provider switches', async () => {
+  const root = temp('network-target');
+  try {
+    writeFixture(root);
+    const st = mkSettings(root);
+    st.saveApi('codex2', { provider_id: 'test-chatgpt' });
+    st.saveApi('agy2', { provider_id: 'test-gemini' });
+    st.saveApi('cc2', { provider_id: 'test-claude-alt' });
+    assert.equal(st.networkTarget('codex1'), null);
+    assert.equal(st.networkTarget('codex2'), 'https://api.unit.test');
+    assert.equal(st.networkTarget('agy2'), 'https://api.unit.test');
+    assert.equal(st.networkTarget('cc2'), 'https://alt.unit.test');
+    st.saveApi('codex2', { provider_id: 'test-chatgpt-alt' });
+    assert.equal(st.networkTarget('codex2'), 'https://alt.unit.test');
+    const read = async cli => await handleNetworkTargetRequest(new Request('http://localhost' + NETWORK_TARGET_API + '?cli=' + cli), st);
+    let res = await read('codex2'); let body = await res.json(); assert.equal(res.status, 200); assert.equal(body.ok, true); assert.equal(body.cli, 'codex2'); assert.equal(body.target, 'https://alt.unit.test'); assert.equal(JSON.stringify(body).includes('/v1'), false);
+    res = await read('agy2'); body = await res.json(); assert.equal(body.target, 'https://api.unit.test');
+    res = await read('cc2'); body = await res.json(); assert.equal(body.target, 'https://alt.unit.test');
+    res = await handleNetworkTargetRequest(new Request('http://localhost' + NETWORK_TARGET_API + '?cli=codex1'), st); assert.equal(res.status, 400);
+    res = await handleNetworkTargetRequest(new Request('http://localhost' + NETWORK_TARGET_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cli: 'codex2' }) }), st); assert.equal(res.status, 405);
+    const injected = new SettingsStore({ pluginDir: root, dshHome: path.join(root, 'home'), profile: 'web', hostKey: 'testhost', providers: [{ id: 'probe-provider', displayName: 'Probe Provider', api: 'openai-responses', baseURL: 'https://probe-user:probe-pass@secure.unit.test/v1/chat?token=probe-query', apiKeyEnv: 'UNIT_TEST_CHATGPT_REF' }] });
+    injected.state.custom.codex2 = { provider_id: 'probe-provider' };
+    assert.equal(injected.networkTarget('codex2'), 'https://secure.unit.test');
+    const clean = await (await handleNetworkTargetRequest(new Request('http://localhost' + NETWORK_TARGET_API + '?cli=codex2'), injected)).json();
+    assert.equal(clean.target, 'https://secure.unit.test'); assert.equal(JSON.stringify(clean).includes('probe-user'), false); assert.equal(JSON.stringify(clean).includes('probe-pass'), false); assert.equal(JSON.stringify(clean).includes('probe-query'), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -859,7 +888,7 @@ test('client sidebar unifies six lanes on the agy1 format with titles, status ro
   assert.equal(mod.components.laneTitle(mod.components.laneMeta('agy1')), expected.agy1.title);
   assert.equal(mod.components.laneTitle(mod.components.laneMeta('cc2')), expected.cc2.title);
   let tree = render();
-  assert.equal(effects.length, 3);
+  assert.equal(effects.length, 6);
   assert.equal(byClass(tree, 'dao-pill').length, 2, 'status row must render before data arrives');
   const emptySnapshot = { ok: true, source: 'local-session-journal', sessions: [], session_cwd: null, lanes: Object.fromEntries(lanes.map(id => [id, { status: null, native_id: null, running: false, entries: [], transcript: '' }])) };
   states[0] = emptySnapshot;
@@ -1723,4 +1752,51 @@ test('P0-5 pending adapter disposal from an overwritten same-lane record is stil
     assert.equal(shutdown.ok, false); assert.equal(shutdown.errors.some(e => e.includes('old dispose failed')), true, JSON.stringify(shutdown.errors));
     await rt.disposeAsync();
   } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(sd, { recursive: true, force: true }); }
+});
+
+test('client sidebar ping button is per-lane memory state, uses browser proxy probes and follows CLI state', async () => {
+  const code = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8');
+  let loaded; new Function('window', code)({ __ModuleLoader__: { load(spec) { loaded = spec; } } });
+  const states = []; const refs = []; const effects = []; let stateI = 0; let refI = 0;
+  const ReactStub = { Fragment: 'fragment', createElement(...args) { return args; },
+    useState(value) { const i = stateI++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; },
+    useRef(value) { const i = refI++; if (!(i in refs)) refs[i] = { current: value }; return refs[i]; },
+    useEffect(fn) { effects.push(fn); }, useLayoutEffect() {} };
+  const mod = loaded.factory(id => { if (id === 'react') return ReactStub; throw new Error('unexpected module ' + id); });
+  const props = { sessionId: 'sid-ping', useTabInfo: () => ({ tab: { id: 'tab-ping', title: 'Advisor 终端' } }) };
+  function renderTree() { stateI = 0; refI = 0; effects.length = 0; return mod.components.AdvisorRightPanel(props); }
+  function runEffects(indexes) { const pending = effects.slice(); effects.length = 0; for (const i of indexes) if (pending[i]) pending[i](); }
+  function walk(node, fn) { if (!node) return; if (Array.isArray(node)) { if (typeof node[0] === 'string' && node[1] && typeof node[1] === 'object' && !Array.isArray(node[1])) { fn(node); for (let i = 2; i < node.length; i += 1) walk(node[i], fn); } else for (const child of node) walk(child, fn); } }
+  function collect(tree, pred) { const out = []; walk(tree, node => { if (pred(node)) out.push(node); }); return out; }
+  function textOf(node) { if (typeof node === 'string') return node; if (!Array.isArray(node)) return ''; if (typeof node[0] === 'string' && node[1] && typeof node[1] === 'object' && !Array.isArray(node[1])) return node.slice(2).map(textOf).join(''); return node.map(textOf).join(''); }
+  const buttonOf = tree => collect(tree, node => node[0] === 'button' && node[1] && String(node[1].className || '').includes('dao-ip-check'))[0];
+  const baseLanes = { codex1: { status: 'idle', native_id: null, running: false, entries: [], transcript: '' }, agy1: { status: 'running', native_id: 'agy-ping-id', running: true, entries: [{ kind: 'antigravity-reply', text: 'x' }], transcript: 'x' }, codex2: { status: null, native_id: null, running: false, entries: [], transcript: '' }, agy2: { status: null, native_id: null, running: false, entries: [], transcript: '' }, cc1: { status: null, native_id: null, running: false, entries: [], transcript: '' }, cc2: { status: null, native_id: null, running: false, entries: [], transcript: '' } };
+  const idleSnapshot = { ok: true, source: 'local-session-journal', sessions: [], lanes: baseLanes };
+  const runningSnapshot = { ok: true, source: 'local-session-journal', sessions: [], lanes: { ...baseLanes, codex1: { status: 'running', native_id: 'codex-ping-id', running: true, entries: [], transcript: '' } } };
+  states[0] = idleSnapshot;
+  const probes = []; const targetRequests = []; const deferred = () => { let resolve, reject; const promise = new Promise((res, rej) => { resolve = res; reject = rej; }); return { promise, resolve, reject }; };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (url, options = {}) => { const u = String(url); if (u.includes('/network-target')) { targetRequests.push({ url: u, options }); const cli = new URL(u, 'http://localhost').searchParams.get('cli'); const target = cli === 'agy2' ? 'https://relay.example.test' : null; return Promise.resolve(new Response(JSON.stringify({ ok: true, cli, target }), { status: 200, headers: { 'content-type': 'application/json' } })); } if (!u.includes('chatgpt.com') && !u.includes('gemini.google.com') && !u.includes('relay.example.test')) throw new Error('unexpected fetch ' + u); const d = deferred(); probes.push({ url: u, options, ...d }); return d.promise; };
+  const flush = async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); };
+  try {
+    let tree = renderTree(); runEffects([2, 3, 4, 5]); await flush(); tree = renderTree();
+    let btn = buttonOf(tree); assert.ok(btn); assert.equal(textOf(btn), '正在自检'); assert.ok(btn[1].className.includes('is-checking')); assert.equal(btn[1].disabled, true);
+    assert.equal(probes.length, 1); assert.equal(probes[0].options.method, 'HEAD'); assert.equal(probes[0].options.mode, 'no-cors'); assert.equal(probes[0].options.cache, 'no-store'); assert.equal(probes[0].options.credentials, 'omit'); assert.ok(probes[0].url.startsWith('https://chatgpt.com/') && !probes[0].url.includes('/ip-check') && !probes[0].url.includes('/network-check'));
+    probes[0].resolve({}); await flush(); tree = renderTree(); btn = buttonOf(tree);
+    assert.equal(textOf(btn), '网络可用 · CLI未启动'); assert.ok(btn[1].className.includes('is-network-idle')); assert.equal(btn[1].disabled, false); probes.length = 0;
+    states[0] = runningSnapshot; tree = renderTree(); btn = buttonOf(tree); assert.equal(textOf(btn), '网络可用 · CLI已启动'); assert.ok(btn[1].className.includes('is-network-running'));
+    runEffects([5]); await flush(); tree = renderTree(); assert.equal(textOf(buttonOf(tree)), '正在自检'); assert.equal(probes.length, 1);
+    probes.forEach(p => p.resolve({})); await flush(); tree = renderTree(); assert.equal(textOf(buttonOf(tree)), '网络可用 · CLI已启动'); probes.length = 0;
+    const select = collect(tree, node => node[0] === 'select' && node[1] && String(node[1].className || '').includes('dao-btn-mode'))[0]; assert.ok(select); select[1].onChange({ target: { value: 'agy1' } }); tree = renderTree(); runEffects([3, 4, 5]); await flush();
+    tree = renderTree(); assert.equal(textOf(buttonOf(tree)), '正在自检'); assert.equal(probes.length, 1); assert.ok(probes[0].url.startsWith('https://gemini.google.com/'));
+    probes.forEach(p => p.resolve({})); await flush(); tree = renderTree(); btn = buttonOf(tree); assert.equal(textOf(btn), '网络可用 · CLI已启动'); assert.ok(btn[1].className.includes('is-network-running'));
+    assert.equal(states[4].codex1.networkAvailable, true); assert.equal(states[4].agy1.networkAvailable, true); probes.length = 0;
+    const clickPromise = btn[1].onClick(); tree = renderTree(); assert.equal(textOf(buttonOf(tree)), '正在自检'); await flush(); assert.equal(probes.length, 1); assert.ok(probes[0].url.startsWith('https://gemini.google.com/'));
+    probes.forEach(p => p.reject(new Error('offline'))); await clickPromise; await flush(); tree = renderTree(); btn = buttonOf(tree);
+    assert.equal(textOf(btn), '网络不可用 · CLI已启动'); assert.ok(btn[1].className.includes('is-network-down')); assert.equal(btn[1].disabled, false);
+    probes.length = 0;
+    const apiSelect = collect(tree, node => node[0] === 'select' && node[1] && String(node[1].className || '').includes('dao-btn-mode'))[0]; apiSelect[1].onChange({ target: { value: 'agy2' } }); tree = renderTree(); runEffects([3, 4, 5]); await flush();
+    tree = renderTree(); assert.equal(textOf(buttonOf(tree)), '正在自检'); assert.equal(targetRequests.length, 1); assert.ok(targetRequests[0].url.includes('/network-target?cli=agy2')); assert.equal(targetRequests[0].options.credentials, 'same-origin'); assert.equal(probes.length, 1); assert.ok(probes[0].url.startsWith('https://relay.example.test/')); assert.equal(probes[0].options.method, 'HEAD'); assert.equal(probes[0].options.mode, 'no-cors');
+    probes[0].resolve({}); await flush(); tree = renderTree(); btn = buttonOf(tree); assert.equal(textOf(btn), '网络可用 · CLI未启动'); assert.ok(btn[1].className.includes('is-network-idle'));
+  } finally { globalThis.fetch = originalFetch; }
 });

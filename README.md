@@ -1,8 +1,8 @@
 # dsh-advisor-orchestrator
 
-## v3.0.0-dev.1 · 六 CLI／七方映射迭代（2026-12-31，开发稿）
+## v3.0.0 · 六 CLI／七方映射迭代（2026-12-31）
 
-> 当前开发版本：`3.0.0-dev.1`。声明支持 DSH `>=0.3.0-rc.4 <0.5.0-0`、Node.js `>=22`。本版落地六路运行时、逐 Host 设置事务、离线迁移工具、设置页与插件本地隔离 CLI 工具链。三路 API 已按官方已配置供应商运行并通过真实调用；cc1 官方登录仍缺可启动的 `claude` 可执行文件。
+> 当前版本：`3.0.0`。声明支持 DSH `>=0.3.0-rc.4 <0.5.0-0`、Node.js `>=22`。本版落地六路运行时、逐 Host 设置事务、离线迁移工具、设置页与插件本地隔离 CLI 工具链。三路 API 已按官方已配置供应商运行并通过真实调用；cc1 官方登录仍缺可启动的 `claude` 可执行文件。
 
 ### 六路与 Advisor 称呼
 
@@ -69,9 +69,9 @@
 4. 若 `LOGIN_REQUIRED/未认证` 或 `CLAUDE_SPAWN_FAILED`：分别属于登录态 lane 的认证或可执行文件问题，不要当 API 路，也不要偷偷切到同品牌另一 lane。cc1 当前登录态未验证或找不到 `claude` 时，`claude_quota` 返回 unavailable／`LOGIN_REQUIRED` 属预期，不阻断其他路；cc1 侧栏仍固定显示额度条，刷新结果原子写入 `quota-claude-code.json`。
 5. 应用成功后再调用原工具一次；仍失败则保留脱敏状态交给维护者，不循环轰炸。
 
-### 验证与开发边界
+### 验证与边界
 
-- `npm run check` 通过；`npm test`（非 cli-updater 套件）通过：legacy 47/47 + node 62/62（共 109；cli-updater 9 项沿用此前通过，本轮未重跑以避免火绒假 Claude 弹窗；含六路显示投影、Claude 额度 NaN／不可用刷新与刷新脚本、`/quota` 合并、六页渲染与 1/2 对等性、legacy→v2 桥接与 v2 失败错误行；并新增 P0 四批回归：通道授权与新鲜适配器/凭据轮换、物化配置漂移、apply 存储预检与源冻结、六路 cwd 矩阵与规范化根目录拒绝、契约注入与 ORC 待命闸门、legacy v2 读写存储重载续聊、运行中/取消/定向取消/退出回收与重载竞争、apply().dispose 中止 multi、活动 invocation 所有权保护、工作区失效后 get/wait/cancel、回收失败持久化与有界等待、abort 后迟到结果、取消错误渲染、迁移 fresh pending 恢复/连续故障/运行时 verify、持久化失败可见性、更新器并发/版本核对/回滚失败保留/busy 重试、legacy 持久化失败可见性与重试恢复、悬挂回收 Promise 跟踪、Windows 单根分隔符 cwd 拒绝、Claude stdin 长文与 cwd 拒绝）。rc2 实机三路 API 已应用（codex2→`scai-chatgpt` 4/4、agy2→`scai-gemini` 5/5、cc2→`scai-claude` 6/6），设置文件与插件目录扫描无真实凭据值。
+- `npm run check` 通过；`npm test`（非 cli-updater 套件）通过：legacy 47/47 + node 64/64（共 111；cli-updater 9 项沿用此前通过，本轮未重跑以避免火绒假 Claude 弹窗；含六路显示投影、Claude 额度 NaN／不可用刷新与刷新脚本、`/quota` 合并、六页渲染与 1/2 对等性、legacy→v2 桥接与 v2 失败错误行；并新增 P0 四批回归：通道授权与新鲜适配器/凭据轮换、物化配置漂移、apply 存储预检与源冻结、六路 cwd 矩阵与规范化根目录拒绝、契约注入与 ORC 待命闸门、legacy v2 读写存储重载续聊、运行中/取消/定向取消/退出回收与重载竞争、apply().dispose 中止 multi、活动 invocation 所有权保护、工作区失效后 get/wait/cancel、回收失败持久化与有界等待、abort 后迟到结果、取消错误渲染、迁移 fresh pending 恢复/连续故障/运行时 verify、持久化失败可见性、更新器并发/版本核对/回滚失败保留/busy 重试、legacy 持久化失败可见性与重试恢复、悬挂回收 Promise 跟踪、Windows 单根分隔符 cwd 拒绝、Claude stdin 长文与 cwd 拒绝、网络/CLI 状态按钮浏览器代理探测与每页隔离、供应商家族关键词过滤与跨协议可选）。rc2 实机三路 API 已应用（codex2→`scai-chatgpt` 4/4、agy2→`scai-gemini` 5/5、cc2→`scai-claude` 6/6），设置文件与插件目录扫描无真实凭据值。
 - 真实调用“请只回复 hello world”：codex1（官方 app-server 适配器直调）、codex2、agy2（修复 Antigravity `/v1beta` 重复拼接后）、cc2 均返回 `hello world`；agy1 官方 CLI 返回个人额度 `RESOURCE_EXHAUSTED`（429，约 135h44m 后重置）；cc1 启用后返回 `CLAUDE_SPAWN_FAILED: spawn claude ENOENT`（尚未到登录认证阶段）。
 - 随包技能已由草稿修订并投放为契约 **2026-12-30.5**（技能目录 home `skills/advisor-orchestrator-modes` 与插件 `assets/advisor-orchestrator-modes` 树哈希均为 `b5fccbdd2d4ac63dfed9c51aff94964f06f979de3c3dc3e3874a862934aa2e61`，五文件合计 89,997 字节，记录 `.sandbox/hotdoc-records/advisor-orchestrator-modes-20261231-035605.json`）；含六路工具、子代理 ADV 仅临时替代且不得升格 ORC、CLI1 额度用完后优先切 CLI2、Gemini 写作审阅需用户显式要求、Claude 中文场景与无需自备等修正；本版同步 API 路按登记模型家族关键词过滤（协议不匹配由 CLI 报错）；ADV 模型选择与任务分流：ChatGPT 只用当时最新 Astra；合规的操作型咨询／取证可降为中（medium），其余维持 xhigh 或 max；禁止请求 ADV 代做纯操作型与纯文本生成（指根据提示直接写作／从零起草成文）任务，改由 cOPE／子代理承担（Pro 类型重型任务优先常驻 sOPE，即使无并发；并行／并发或符合§3.2条件时按需拉起 nOPE）；段落润色、措辞检查／替换、改写表达等属审阅任务常规操作，归 ADV 一般审阅。
 - 六路侧栏均已接入 `/display` 的 `lanes` 投影：legacy codex1/agy1 的持久化读写经 `lib/legacy-bridge.js` 使用 `sessions.v2.json` 的 `lanes.codex1/agy1`（不改迁移源 `sessions.json`），重启后恢复 native 映射与 journal 并继续原会话；`/display` 优先读取 v2 的 legacy lanes，修复 v2 存在时 legacy 页面空白与当前消息不显示的问题。v2 codex2/agy2/cc1/cc2 来自 `sessions.v2.json` 与运行时活动状态，失败/取消时也写入 lane 记录与错误行。cc1 真实登录余额未验，当前额度刷新写 unavailable／`LOGIN_REQUIRED`，只通过 NaN／不可用静态测试；Claude 额度默认未注入真实 `queryClaude`，真实官方查询未接入。设置页与六路侧栏通过渲染级契约测试，未做浏览器截图复验。
@@ -112,7 +112,7 @@ DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续
 - **右侧只读 Advisor 终端**：原生右侧边栏标签，只作为本地会话日志的显示 UI，与 CLI 生命周期解耦；可切换 Codex／Antigravity 视图，从增量落盘的本地会话记录重建可见交互历史、运行阶段、工具进度与最终回复，允许轮询与落盘延迟；不输出隐藏推理，不冒充 OS PTY。
 - **Advisor／Orchestrator 协作指南与四份角色卷**：`SKILL.md` 含共同共识、角色全称→缩写名词解释、ADV模式／ORC模式、合规 PTC banner 与四卷索引；附件严格四份（Operator／Advisor 各卷一常态、卷二仅 ORC模式按需）。
 - **持久账户余量**：Codex／Antigravity 各两条进度条（5 小时、周），来自官方返回值，快照原子写盘并共享。自动后台刷新只在成功 CLI 回复实际进入 DSH 工具上下文时发生；失败、取消、池化 CLI 回收、宿主退出、侧边栏轮询都不刷新。`codex_quota`／`antigravity_quota` 是 agent 显式查询，可按需更新。额度探针的短命 PID 仍从 CLI 活跃指示灯排除。
-- **出口自检仅显示，不是闸门**：终端按钮栏 IP 徽标与 `adv_ip_check` 只读观测实际外链归属；按官方 ChatGPT／Gemini 区域可用性显示。只有两者在该归属地都不提供服务的已确认结果才标红；单方不可用为部分可用，非美国但可用不标红，查询失败为灰色暂不可判定。任何结果都不阻断或自动切换 CLI。
+- **网络与 CLI 状态按钮（仅显示，不是闸门）**：终端按钮栏按六个 CLI 页面分别在内存中保存状态，浏览器通过代理探测服务商（cli1 固定官方入口，cli2 通过同源 `/network-target` 读取当前所选供应商的脱敏 origin；`fetch` `no-cors` HEAD），不落盘；显示 `网络可用/不可用 · CLI未启动/已启动`，自检中灰色“正在自检”，网络不可用红框红字（无论 CLI 是否启动），可用但未启动蓝框蓝字，可用且已启动绿框绿字。触发时机：侧边栏打开／切到对应 CLI 页、CLI 状态变更、点击按钮、按钮状态缓存不可用。任何结果都不阻断或自动切换 CLI。旧的 `adv_ip_check` 仍保留为 agent 只读出口归属诊断工具，不再驱动该按钮。
 - **Composer `Advisor CLI` 胶囊**：显示全局是否存在活跃的 Codex／Antigravity app、CLI Harness 或 Advisor 回合；同时可点击切换当前 DSH 会话是否允许使用 ADV，状态持久化并锁定对应工具。
 - **主回合级 CLI 槽位**：每个 DSH 会话每 provider 唯一进程；同一主回合内复用、轮末空闲立即回收，忙碌延迟到空闲或超时强清；取消/错误传播给在途工作，回收无法确认时阻断下一代。回收不触发额度 CLI。
 - **升格 OPE 待命闸门**：对升格会话，在 ORC 最终回复未取得/未转发、自有 Advisor 或原生后台任务/子代理未清时延迟自然收尾；事件驱动、不轮询，可与用户 steering/取消交互。
@@ -202,20 +202,23 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 - **余量行布局（2.1.1）**：整行为自然从左到右的内联流，不使用 flex 分栏、固定标签列或自动伸缩。标题、文字按固有宽度排列；5 小时与周进度条各为固定 **200px** 图形，中间插入 **32px** 透明定宽占位，标题后与刷新按钮前各 **12px** 透明占位；百分比紧跟条尾仅 3px，`↻` 紧跟周百分比。整行不换行，极端窄宽仅横向滚动。悬停任一进度条时按渲染当刻的 `Date.now()` 与磁盘持久化的 `resets_at` 计算一次预计倒计时，不设定时器动态刷新。精确到分钟并向上取整：有天数时写「预计 X天Y小时Z分后重置」，无天数时省略天写「预计 Y小时Z分后重置」，不足一小时写「预计 Z分后重置」；已到或超过重置时间显示「已到重置时间」，缺失或无效如实显示「重置时间未知」。**到期悬停是惰性强制刷新源**：仅当鼠标进入该进度条且当前 `Date.now()` 严格超过该窗口保存的 `resets_at` 时，本次悬停触发一次 `POST {action:'refresh',reason:'hover-refresh',provider:'codex'|'agy'|'claude-code'}`，只强制刷新所属 provider；同一次连续悬停不重复请求，移出后可重新开始；未超期、无 reset 或无效时间绝不请求。它不是用于阻止刷新的门控。
 - 快照全局共享：唯一自动刷新时机是成功的 Codex／Antigravity CLI 回复实际返回进入 DSH 工具上下文时（每个 invocation 首次交付一次）；Antigravity 同步返回时即交付，Codex 在 `codex_wait`／`codex_get` 首次取得已成功且有非空最终输出的回复时交付。失败、取消、空输出、重复读取同一条回复、池化 CLI 回收和宿主退出均不自动刷新。`codex_quota`／`antigravity_quota` 是 agent 显式查询，同样受到期规则约束。侧边栏每 10 秒 GET `/quota` 只读磁盘快照，不刷新。**刷新范围**：回复交付自动刷新只处理回复对应 provider，Codex 回复刷新 Codex、Antigravity 回复刷新 Antigravity；手动 `↻` 强制刷新两个 provider；`codex_quota`／`antigravity_quota` 只强制刷新各自 provider。重置时间是周期窗口边界，只用于 UI 预计倒计时，不再作为回复或手动刷新的门槛；周期内已用百分比变化必须能及时更新。各入口仍只启动被允许的 provider，不连带拉起另一侧。新周期若尚无首条消息，官方可能尚未给出窗口；此时如实持久化 `unavailable`、百分比 `null`、`resets_at:null`，下次触发继续视为待更新，不展示上周期余额。Claude 额度仅 `cc1` 官方登录路使用：`ClaudeQuotaMonitor` 原子写 `quota-claude-code.json`（`version:1`、`revision`、`value`），把 `NaN`／`Infinity`／无效日期清洗为 `null`，默认未验证登录写 `unavailable/LOGIN_REQUIRED`；可注入 `queryClaude` 做官方查询，当前只做 NaN／不可用静态测试。`scripts/refresh-claude-quota.mjs --state <file>` 或 `npm run quota:claude -- --dsh-home <home>` 可独立刷新并落盘；`claude_quota` 工具同样触发刷新。
 
-### 可点击 IP 自检徽标（只显示与手动检测）
+### 网络与 CLI 状态按钮（每页面隔离，状态不落盘）
 
-- 位于终端控制栏「切换到…终端」按钮左侧，点击即强制重测；每 15 秒自动重测，成功缓存 10 秒、失败 3 秒。检测结果只用于显示，不参与任何工具、额度或 CLI 启动许可。
+- 位于终端控制栏「切换到…终端」按钮左侧；仅显示当前页面状态，不阻断 CLI、工具或额度。
+- **按页面隔离**：六个 CLI 页面分别在当前侧栏组件内存中维护状态；不写 `localStorage`、不写磁盘、不跨页面共享缓存。
+- **真实探测走浏览器代理**：
+  - **cli1（官方登录态）固定服务商轻量资源入口**：`codex1`→`https://chatgpt.com/robots.txt`、`agy1`→`https://gemini.google.com/robots.txt`、`cc1`→`https://claude.ai/favicon.ico`。不直接探测网页根路径，因为根路径可能被 Cloudflare 403 或 `Cross-Origin-Resource-Policy: same-origin` 拦截，导致浏览器能打开但页面脚本 fetch 失败；上述资源已核对为 200 且无 CORP 或 `CORP: cross-origin`。
+  - **cli2（自定义 API）读取当前所选供应商**：探测前请求同源 `GET /network-target?cli=codex2|agy2|cc2`，后端从当前选中供应商的 `baseURL` 只取 `URL.origin`（scheme＋host＋port，不含路径、查询串、用户名密码），未选供应商时返回 `null` 并按不可用处理；随后浏览器对该 origin 发起探测。
+  - 浏览器端统一 `fetch(..., {method:'HEAD', mode:'no-cors', cache:'no-store', credentials:'omit'})`（带时间戳避开缓存，4 秒超时中止）；解析为可达即网络可用，网络错误／超时即不可用。请求由浏览器代理链路发出，不由宿主 Node 执行 ping；只表示对应服务商域名连通，不代表账号登录态或模型权限。
+- **更新触发**：① 侧边栏打开或切换到对应 CLI 页面；② CLI 状态（当前 lane `running`）变更；③ 用户点击按钮；④ 当前页面按钮状态缓存缺失／不可用。点击按钮可在完成后重新自检。
+- 格式固定为 `网络<可用/不可用> · CLI<未启动/已启动>`；CLI 状态取当前页面对应 lane 的 `running`。
 
 | 状态 | 显示 |
 | --- | --- |
-| 至少 ChatGPT／Gemini 之一可用，且检测到已启动的 Advisor CLI | 绿框绿字「IP 自检 · ChatGPT/Gemini 可用」；仅一方可用时显示哪一方不可用 |
-| 至少一方可用、确认 CLI 未启动 | **蓝框蓝字**「IP 自检 · 可用状态 · CLI 未启动」 |
-| 仅 ChatGPT 可用或仅 Gemini 可用 | 非红：运行时绿色，CLI 未启动蓝色；文字明确列出可用／不可用的一方；非美国不是红条件 |
-| ChatGPT 与 Gemini 均不提供服务的已确认归属（如 CN、RU） | **唯一红色**「IP 自检 · ChatGPT/Gemini 不可用 (国家码)」；仅提示，不阻断 CLI、工具或额度 |
-| 归属来源不足／矛盾／查询失败 | 灰色「IP 自检 · 暂不可判定」，不误标服务不可用，也不阻断任何功能 |
-| 检测中 | 中性灰 |
-
-出口国家依次查询 `api.country.is`、`ipwho.is`、`ipinfo.io`，只发送无用户数据的 HTTPS GET；不读取或落盘公网 IP。颜色综合出口国家与 CLI 启动态：只有 US 且确认无已启动 CLI 才显示蓝色；已实测的 `Antigravity.exe` 桌面壳本身不计为 CLI（`agy.exe` 才计入），Codex 以 `codex.exe` Harness 进程计为已启动。进程检测失败时不冒称未启动，按保守的绿色显示并在提示中说明。
+| 正在自检（首次或刷新中） | 灰色、禁用；文字 `正在自检` |
+| 网络不可用（无论 CLI 已启动或未启动） | **红框红字** `网络不可用 · CLI未启动` / `网络不可用 · CLI已启动` |
+| 网络可用且 CLI 未启动 | **蓝框蓝字** `网络可用 · CLI未启动` |
+| 网络可用且 CLI 已启动 | **绿框绿字** `网络可用 · CLI已启动` |
 
 ### Composer `Advisor CLI` 胶囊
 
@@ -244,9 +247,10 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 ```text
 CLI / 额度 / 指纹：直接运行，IP 结果不影响准入
-IP 徽标 / adv_ip_check：手动或每15秒只读观测实际外链归属
+网络与 CLI 状态按钮：浏览器代理探测网络 + 当前页 CLI 状态（每页隔离，仅显示，不阻断）
+adv_ip_check（agent 工具）：显式只读观测实际外链归属，不用于侧栏按钮
          │
-         ├─ 实测归属 + 官方区域可用性 ──▶ 仅显示：可用／单方不可用／双方不可用（唯一红色）／暂不可判定（灰色）
+         ├─ 实测归属 + 官方区域可用性 ──▶ 仅显示：可用／单方不可用／双方不可用／暂不可判定
          │
 Agent 需要改节点时（完全自愿）：
 adv_clash_nodes ──▶ 查看当前 node 与 all
@@ -278,7 +282,7 @@ adv_clash_select({node}) ──▶ Clash API 选择这唯一节点 ──▶ 回
 | `quota-claude-code.json` | 最近一次 cc1 官方 Claude Code 余量快照（`version:1`、`revision`、`value`）；未验证登录时为 `unavailable/LOGIN_REQUIRED`，数值清洗 `NaN`→`null` | 原子写盘；重启可读；GET 只读磁盘 |
 | `session-policy.json` | 每个 DSH 会话的 `allowAdv` 布尔值及更新时间；缺省允许 | 读取最新磁盘、合并单会话后原子替换 |
 
-不保存：DSH 凭据、Codex／Antigravity 登录凭据、Clash secret、公网 IP、隐藏 reasoning 正文，也不持久化旧兼容视图租约或可恢复的子进程句柄；单机显示的运行中标记由宿主按节流日志写入，重启时自动归零。可见回复和工具输出会进入本地 `sessions.json`，请像保护普通会话记录一样保护状态目录。插件不使用遥测或第三方统计服务。
+不保存：DSH 凭据、Codex／Antigravity 登录凭据、Clash secret、公网 IP、隐藏 reasoning 正文，也不持久化旧兼容视图租约或可恢复的子进程句柄；侧栏网络／CLI 状态按钮仅保存在当前浏览器页面内存，不写盘、不写 localStorage；单机显示的运行中标记由宿主按节流日志写入，重启时自动归零。可见回复和工具输出会进入本地 `sessions.json`，请像保护普通会话记录一样保护状态目录。插件不使用遥测或第三方统计服务。
 
 ## Host HTTP 路由
 
@@ -291,8 +295,9 @@ adv_clash_select({node}) ──▶ Clash API 选择这唯一节点 ──▶ 回
 | `POST /control` | `{action:'cancel-current',sessionId}` 是侧边栏唯一显式控制（停止本轮）；v2 lane 可带 `cli: codex2|agy2|cc1|cc2`，仅取消该会话当前拥有的运行中 invocation；旧 `acquire`/`heartbeat`/`release` 仅为兼容保留，不再由客户端调用，也不控制 CLI 生命周期 |
 | `GET /quota` | 直接读取磁盘保存的余量快照并合并 `providers['claude-code']`；不触发刷新，不启动 CLI，不改内存或磁盘；无快照时返回 unavailable |
 | `POST /quota {action:'refresh',reason:'manual-refresh'}` | 仅供点击刷新符号；强制查询 Codex／Antigravity／Claude Code 三个 provider 并写盘后返回新快照（Claude 刷新结果附 `claude_refreshed:true`）。另接受 `{action:'refresh',reason:'hover-refresh',provider:'codex'|'agy'|'claude-code'}`，仅由客户端到期悬停触发、每次悬停一次、只强制该 provider。自动轮询、`sidebar-poll`、无 provider 或非法 provider 的 hover 均返回 400 |
-| `GET /ip-check` | 读取实际外链出口归属检测（成功 10 秒／失败 3 秒缓存），并附带排除自有额度探针后的动态 `cli_state`／`cli_running` 启动态 |
-| `POST /ip-check {action:'refresh'}` | 绕过缓存强制检测，供徽标点击 |
+| `GET /ip-check` | 实际外链出口归属检测（成功 10 秒／失败 3 秒缓存），仅供 `adv_ip_check` 诊断工具；侧栏网络／CLI 状态按钮不走此路由 |
+| `POST /ip-check {action:'refresh'}` | 绕过缓存强制检测，仅供 `adv_ip_check` 工具显式查询；侧栏按钮不走此路由 |
+| `GET /network-target?cli=codex2|agy2|cc2` | 返回当前所选供应商 `baseURL` 的脱敏 origin（仅 scheme＋host＋port，不含路径／查询／凭据），供浏览器网络按钮通过代理探测实际供应商；未选供应商时 `target:null`；不返回模型、完整 URL 或密钥 |
 | `GET /activity?sessionId=…` | 返回全局 app／CLI Harness／Advisor 活跃状态、计数细目及当前会话 `allowAdv`；无 `sessionId` 时不带会话许可 |
 | `GET /session-policy?sessionId=…` | 读取指定 DSH 会话的持久许可 |
 | `POST /session-policy {sessionId,allowAdv:boolean}` | 保存指定 DSH 会话许可；客户端胶囊点击使用 |
