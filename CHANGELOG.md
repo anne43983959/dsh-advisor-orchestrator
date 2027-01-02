@@ -2,6 +2,15 @@
 
 本项目遵循语义化版本；`1.0.0` 起功能集合闭合并进入正式发布。以下为面向公开发布的变更摘要，更早的 `0.1.0-dev.N` 条目保留为开发史。
 
+## 3.1.1 — 六路磁盘读写边界统一（2027-01-02）
+
+- **Codex 两条通道**：`CodexOfficialAdapter` 的 `workspace-write` 首轮不再使用 `--approve-for-me`（实测只落 `read-only`），改为显式 `--sandbox workspace-write`、`windows.sandbox="mxc"`、`windows.allow_mxc=true`、`approval_policy=never` 及 `sandbox_workspace_write.exclude_tmpdir_env_var/exclude_slash_tmp=true`，并在 `exec resume` 以 `-c` 携带同一组设置；隔离环境补充 `USERPROFILE/APPDATA/LOCALAPPDATA` 等标准 Windows 变量供 MXC 沙箱启动。`CodexAppServerAdapter` 的 `thread/start`／`thread/resume` 改为 `approvalPolicy=never` 并通过 `config.sandbox_workspace_write` 排除 `Temp/TMP`。实测工作区写入成功，工作区外与 `Temp` 写入被拒，`apply_patch` 越界被审批策略拒绝；首轮与续聊均验证。
+- **Claude 两条通道**：`ClaudeCodeAdapter` 固定追加 `--permission-prompts none --tools Read,Glob,Grep`，保持仅工作区读，不提供写入与 Bash 工具；`cc2` 实测工作区可读、桌面读取自动拒绝、写入文件未落地（cc1 当前缺 `claude` 可执行文件，未实测）。
+- **Antigravity 运行期配置**：文档与验收记录 Antigravity 共享 `userSettings.globalPermissionGrants` 方案：`read_file(<drive>:\)` 覆盖本机固定盘 `C/D/N`，`write_file(.)` 仅授权当前工作区，`agy1` 额外 deny 用户 `Temp` 并开启 `enableTerminalSandbox`，`agy2` 启用 `nonWorkspaceFileAccessPolicy: "deny"`；已实测 `agy1` 文件读写与终端沙箱、`agy2` 文件读写与命令拒绝。对应 CLI 配置文件位于各自 home，不由插件重写。
+- **工具链说明**：`codex2` 工具链需与 `codex.exe`、`codex-code-mode-host.exe` 同批复制 `codex-command-runner.exe`、`codex-windows-sandbox-service.exe`、`codex-windows-sandbox-setup.exe`、`rg.exe`，否则 Windows 沙箱边界可能不可用；更新器仍未同步伴随文件，更新后需手动复核。
+- **测试与文档**：新增 `tests/permissions.test.mjs`（Codex 首轮/续聊参数、Claude 只读工具参数），更新 `tests/run-tests.mjs` 的 Codex 权限断言；README 增加“六路磁盘权限”表并修订工具链清单与旧权限边界说明。`npm run check`、`git diff --check` 通过；`tests/permissions.test.mjs` 2/2、`tests/visible-journal.test.mjs` 12/12、非更新器 node:test 五套件 78/78 通过；`node tests/run-tests.mjs` 46/47，唯一失败仍是既有配额测试把 `2026-12-31` 写死导致的过期日期断言。
+- **生效范围**：`agy1/agy2` 配置规则即时生效；`codex1/codex2/cc1/cc2` 适配器修改需在无活动 ADV 的维护窗口显式重载／重启 DSH 后生效。`cc1` 缺可执行文件、真实宿主重载 E2E 未验；Claude 工具被拒时文字仍可能假称成功（cc2 实测文件未落地），以文件系统结果为准。
+
 ## 3.1.0 — 六路终端可见日志对齐（2027-01-02）
 
 - **统一六路可见会话**：新增 `lib/visible-journal.js`，`codex2`／`agy2`／`cc1`／`cc2` 的 `MultiLaneRuntime` 现在消费适配器 `onEvent`，在回合进行中记录并增量持久化 `operator`、族缀 `-thinking`、`-tool`（开始／完成／可见输出）、`-reply`、`-info`、`-warning`／`-error`；`transcript` 改为带标签的完整可见 journal，不再只保存最终回复。

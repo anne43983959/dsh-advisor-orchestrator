@@ -1,10 +1,10 @@
 # dsh-advisor-orchestrator
 
-## v3.1.0 · 六路终端可见日志对齐（2027-01-02）
+## v3.1.1 · 六路磁盘读写边界统一（2027-01-02）
 
-> 当前版本：`3.1.0`。声明支持 DSH `>=0.3.0-rc.4 <0.5.0-0`、Node.js `>=22`。`3.0.0` 落地六路运行时、逐 Host 设置事务、离线迁移工具、设置页与插件本地隔离 CLI 工具链；三路 API 已按官方已配置供应商运行并通过真实调用，cc1 官方登录仍缺可启动的 `claude` 可执行文件。
+> 当前版本：`3.1.1`。声明支持 DSH `>=0.3.0-rc.4 <0.5.0-0`、Node.js `>=22`。`3.0.0` 落地六路运行时、逐 Host 设置事务、离线迁移工具、设置页与插件本地隔离 CLI 工具链；三路 API 已按官方已配置供应商运行并通过真实调用，cc1 官方登录仍缺可启动的 `claude` 可执行文件。
 >
-> `3.1.0` 补齐六路终端的可见会话重建：`codex1/agy1/codex2/agy2/cc1/cc2` 除余量条外统一显示 Operator 输入、思考阶段、工具调用与输出、正式回复、回合完成和错误/取消。`3.0.1` 的工具链自备清单、`codex2` 伴随程序排障及读写边界说明继续有效；CLI 二进制与运行期 `local/` 不随仓库分发，由安装者或排障 agent 按本自述准备并核验。
+> `3.1.1` 在 `3.1.0` 六路可见会话日志与历史配色对齐基础上，统一磁盘边界：`codex1/codex2/agy1/agy2` 为**全盘读、仅当前工作区写**（排除 `Temp/TMP`）；`cc1/cc2` 为**仅工作区读**（不提供写入/命令工具）。`3.0.1` 的工具链自备清单、`codex2` 伴随程序排障说明继续有效；CLI 二进制与运行期 `local/` 不随仓库分发，由安装者或排障 agent 按本自述准备并核验。
 
 ### 六路与 Advisor 称呼
 
@@ -33,13 +33,26 @@
 - **transcript 口径**：六路的 `transcript` 都是带标签的完整可见 journal（如 `[Operator·输入] …`、`[CC·工具调用] …`、`[Codex·正式回复] …`），不再只拼接最终回复；`codex_history` 与旧记录兼容解析继续可用。旧 v2 lane 若 `entries=[]` 但 `transcript` 非空，首次写入 typed entry 前先把旧文本迁入 `legacy` 条目，避免覆盖历史。
 - **前端与状态收敛**：`claude-thinking`／`claude-tool`／`claude-warning` 已补齐标签与样式；`codex1/agy1/codex2/agy2/cc1/cc2` 的历史渲染统一采用 `codex1` 色板——Operator 蓝色、咨询／继续青绿、信息灰、思考紫、工具琥珀、正式回复白底高亮、错误红、取消琥珀；Antigravity/Claude 的 info、thinking、tool、reply、error、warning 与对应 `codex1` 规则声明逐项一致。三族工具条目统一支持运行中、完成、失败与输出状态。工具条目保留调用 ID 并按 ID 结算开始项（并发乱序完成不会配错；三族适配器的带 ID 完成项找不到匹配开始项时都不会退化到 FIFO 或按名称认领 pending 工具），完成/失败/取消后不再残留 running 标记；`codex1` 与 v2 Codex 共用同一共享 formatter，非零退出码的失败文案与状态一致；cancelled 选择器合并到合法的 CSS 声明块。六路的状态行、会话 ID、停止本轮、网络/CLI 自检、滚动跟随和视图切换行为保持一致。
 
+### 六路磁盘权限（2027-01-02）
+
+| lane | 读取 | 写入／工具边界 | 实现 |
+| --- | --- | --- | --- |
+| `codex1` | 全盘 | 仅当前工作区（排除 `Temp/TMP`）；命令在沙箱内执行 | app-server `thread/start`／`thread/resume` 固定 `sandbox=workspace-write`、`approvalPolicy=never`、`sandbox_workspace_write.exclude_tmpdir_env_var=true`、`exclude_slash_tmp=true` |
+| `codex2` | 全盘 | 仅当前工作区（排除 `Temp/TMP`）；`apply_patch` 越界被拒 | `exec` 首轮与 `exec resume` 显式 `windows.sandbox="mxc"`、`windows.allow_mxc=true`、`approval_policy=never` 与临时目录排除；工具链同批包含 `codex-command-runner.exe`、`codex-windows-sandbox-service.exe`、`codex-windows-sandbox-setup.exe`、`rg.exe` |
+| `agy1` | 全盘（当前盘符 `C/D/N` 根目录） | 仅当前工作区；终端命令启用沙箱且不能写工作区外 | Antigravity 共享 `config.json` 的 `userSettings.globalPermissionGrants`：`read_file(<drive>:\)`、`write_file(.)`，并 deny `write_file(<用户 Temp>)`；`antigravity-cli/settings.json` 开启 `enableTerminalSandbox` |
+| `agy2` | 全盘（当前盘符 `C/D/N` 根目录） | 仅当前工作区；非交互 print 模式下终端命令需审批并自动拒绝 | 隔离 `config.json` 的 `userSettings.globalPermissionGrants` 同上，并设 `nonWorkspaceFileAccessPolicy: "deny"` |
+| `cc1` | 仅当前工作区 | 仅工作区读；无写入／Bash 工具 | `--permission-prompts none --tools Read,Glob,Grep`（当前缺少 `claude` 可执行文件，尚未实测） |
+| `cc2` | 仅当前工作区 | 仅工作区读；无写入／Bash 工具 | 同上；已实测工作区可读、桌面读取被自动拒绝、写入未落地 |
+
+说明：Antigravity 权限存放在各自 CLI 的 `config/config.json`（共享设置）与 `antigravity-cli/settings.json`，不由插件每次重写；清理或重建对应 home 后需重新应用。盘符规则目前覆盖本机固定盘 `C:`、`D:`、`N:`，新增盘符时需补充对应 `read_file(<drive>:\)`。`codex1/codex2/cc1/cc2` 的适配器修改需在无活动 ADV 的维护窗口显式重载／重启 DSH 后生效；`agy1/agy2` 的共享配置规则即时生效。Claude 工具被拒时模型文字仍可能声称已写入（cc2 实测文件未落地），应以文件系统结果为准。
+
 ### 隔离 CLI 自备清单（全新安装与排障共用）
 
 自定义 API 路不随仓库发布 CLI 二进制；安装者或排障 agent 按下表自备，并放入插件运行期目录 `local/`（Git 忽略）。以下路径均以 `<插件目录>` 为根：
 
 | lane | 目标位置 | 自备内容 |
 | --- | --- | --- |
-| `codex2` | `<插件目录>/local/toolchains/codex2/current/` | 从**同一版本**官方 Codex 桌面应用安装包的 `app\resources\` 复制 `codex.exe`、`codex-code-mode-host.exe`；建议同批复制 `codex-command-runner.exe`、`codex-windows-sandbox-service.exe`、`codex-windows-sandbox-setup.exe`、`rg.exe`（存在则复制，不与旧版本混搭）。 |
+| `codex2` | `<插件目录>/local/toolchains/codex2/current/` | 从**同一版本**官方 Codex 桌面应用安装包的 `app\resources\` 同批复制 `codex.exe`、`codex-code-mode-host.exe`、`codex-command-runner.exe`、`codex-windows-sandbox-service.exe`、`codex-windows-sandbox-setup.exe`、`rg.exe`（不与旧版本混搭；缺少后四项会影响沙箱边界）。 |
 | `agy2` | `<插件目录>/local/toolchains/agy2/current/agy.exe` | 复制本机已安装的 Antigravity CLI `agy.exe`（当前实测 `1.6.6`）。 |
 | `cc2` | `<插件目录>/local/toolchains/cc2/current/` | 在该目录用 npm 本地安装 `@anthropic-ai/claude-code`（当前实测 `2.1.358`），保留 `node_modules/`，并把 Windows x64 包内 `claude.exe` 放到 `current/claude.exe`；不要只复制一个脱离依赖树的二进制。 |
 
@@ -56,11 +69,11 @@ $pluginDir = '<插件源码目录>'
 $codexResources = '<官方 Codex 桌面应用安装目录>\app\resources'
 $dst = Join-Path $pluginDir 'local\toolchains\codex2\current'
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
-$required = @('codex.exe', 'codex-code-mode-host.exe')
-$companions = @('codex-command-runner.exe', 'codex-windows-sandbox-service.exe', 'codex-windows-sandbox-setup.exe', 'rg.exe')
-foreach ($name in @($required + $companions)) {
+$required = @('codex.exe', 'codex-code-mode-host.exe', 'codex-command-runner.exe', 'codex-windows-sandbox-service.exe', 'codex-windows-sandbox-setup.exe', 'rg.exe')
+foreach ($name in $required) {
   $src = Join-Path $codexResources $name
-  if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $dst $name) -Force }
+  if (-not (Test-Path -LiteralPath $src)) { throw "missing source $name" }
+  Copy-Item -LiteralPath $src -Destination (Join-Path $dst $name) -Force
 }
 foreach ($name in $required) {
   if (-not (Test-Path -LiteralPath (Join-Path $dst $name))) { throw "missing $name" }
@@ -74,9 +87,9 @@ foreach ($name in $required) {
 
 **排障映射：** 老用户看到上述 `host executable was not found`，直接判定为伴随程序缺失：从同版本官方 Codex 包 `app\resources` 复制 `codex-code-mode-host.exe` 到 `local\toolchains\codex2\current\`，再重跑真实读取验收；不要先重复重启、重装或更换供应商。
 
-**更新后复核：** 当前 `3.0.1` 的“检查更新／点击更新”仍只替换 `codex.exe`，未同步伴随程序（本补丁未改 `lib/cli-updater.js`）。每次 CLI 更新后，安装者或排障 agent 必须按同一官方来源重新同步同批伴随文件并重跑读取验收。
+**更新后复核：** 当前更新器仍只替换 `codex.exe`，未同步伴随程序（`lib/cli-updater.js` 未改）。每次 CLI 更新后，安装者或排障 agent 必须按同一官方来源重新同步同批伴随文件，并重跑读取与工作区写／越界写验收。
 
-**`agy2`／`cc2` 的已验收边界（2027-01-02）：** 两条工具链在当前版本均可启动并读取**会话工作区内**文件。但当前适配器以非交互 print 模式运行，未配置工具权限自动审批：读取工作区外路径（例如用户桌面文件）会被权限拦截；工作区写入同样无法完成。其中 `agy2` 打印模式会软拒绝 `ReadFile`／`Edit` 并可能返回 `ANTIGRAVITY_EMPTY_ANSWER`；`cc2` 的 `Read`／`Write` 返回未授权错误，且存在工具已拒绝但最终文本仍称 `DONE` 的假成功风险。上述是独立于“CLI 自备/缺伴随程序”的权限适配问题，不能靠复制文件解决；`codex2` 的文件读取已验证恢复，但首轮沙箱记录仍为 `read-only`，**写入能力尚未验收**，不能将读取通过等同于读写均已通过。
+**`agy2`／`cc2` 的权限边界（2027-01-02）：** `agy2` 已通过 Antigravity 共享权限规则读取工作区外测试文件并写入工作区，工作区外写入被拒；`cc2` 固定为仅工作区读，工作区外读取被自动拒绝、写入工具不可用且文件未落地。`codex2` 的 `--approve-for-me` 首轮曾实际记录为 `read-only`，3.1.1 起已改为显式 MXC `workspace-write`、`approval_policy=never` 并排除 `Temp/TMP`；`codex1` 同步收紧为 `approvalPolicy=never` 与 `Temp/TMP` 排除。详细边界见“六路磁盘权限”。
 
 ### CLI 工具链更新
 
@@ -89,7 +102,7 @@ foreach ($name in $required) {
 ### 安装步骤（全新安装或升级）
 
 1. 确认当前 DSH profile 指向本插件并保留备份；设置位于插件目录 `local/hosts/<hostKey>/`，按 DSH home/profile 分区，不跨 Host 共用运行配置。API 密钥不写入插件目录：插件只读官方供应商已引用的 DSH 中央凭据文件（如 `$DSH_HOME/.credentials.yaml` 的 `refs:`）。插件设置文件只保存官方供应商代号 `provider_id`，不保存密钥、Base URL、模型、写作模型或凭据别名；`local/` 被 Git 忽略，但不是访问控制。
-2. 自定义 API 路按上文“隔离 CLI 自备清单（全新安装与排障共用）”准备到 `local/toolchains/codex2/current/`、`local/toolchains/agy2/current/`、`local/toolchains/cc2/current/`（或宿主支持的覆写路径），特别是 `codex2` 必须同时具备 `codex.exe` 与 `codex-code-mode-host.exe`，并通过真实读取验收；官方登录路沿用官方环境，插件不复制 token。cc1 与 cc2 不共享配置目录。
+2. 自定义 API 路按上文“隔离 CLI 自备清单（全新安装与排障共用）”准备到 `local/toolchains/codex2/current/`、`local/toolchains/agy2/current/`、`local/toolchains/cc2/current/`（或宿主支持的覆写路径），特别是 `codex2` 必须同时具备 `codex.exe`、`codex-code-mode-host.exe` 及沙箱伴随程序，并通过真实读取与工作区写／越界写验收；官方登录路沿用官方环境，插件不复制 token。cc1 与 cc2 不共享配置目录。
 3. **从 2.2.5 升级且已有在役 codex1／agy1**：先结束两个现有 ADV 当前回合并停止新调用，确认没有运行中 invocation；**建议正常停止旧 DSH 形成离线停写窗口**。在线热迁移尚未开放。
    - `node scripts/migrate-sessions.mjs plan --state-dir "<实际 DSH_HOME>\advisor-orchestrator"`：只读检查旧 v1 `sessions.json`；运行中标志、重复/损坏记录会拒绝。
    - `node scripts/migrate-sessions.mjs migrate --write --state-dir "<实际 DSH_HOME>\advisor-orchestrator"`：自动备份旧表，原子生成 `sessions.v2.json`，不改旧 v1。

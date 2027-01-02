@@ -190,12 +190,15 @@ test('leases: ephemeral lifecycle, promotion, persistence, demotion and expiry',
   assert.equal(opened.snapshot('C').leaseCount, 1); assert.equal(opened.release('C', 'sidebar-opened').state, 'absent');
 });
 
-test('config: default Advisor permission maps workspace-write to official approve-for-me and carries it on resume', () => {
+test('config: default Advisor permission maps workspace-write to strict MXC sandbox and carries it on resume', () => {
   const defaults = new CodexOfficialAdapter({}); assert.equal(defaults.config.sandbox, 'workspace-write'); assert.equal(defaults.config.reasoningEffort, 'xhigh');
-  const firstArgs = defaults._cliArgs(null); assert.ok(firstArgs.includes('--approve-for-me')); assert.equal(firstArgs.includes('--sandbox'), false); assert.ok(firstArgs.includes('--color')); assert.ok(firstArgs.includes('model_reasoning_effort="xhigh"'));
+  const firstArgs = defaults._cliArgs(null); assert.ok(firstArgs.includes('--sandbox')); assert.equal(firstArgs[firstArgs.indexOf('--sandbox') + 1], 'workspace-write'); assert.equal(firstArgs.includes('--approve-for-me'), false); assert.ok(firstArgs.includes('--color')); assert.ok(firstArgs.includes('model_reasoning_effort="xhigh"'));
+  for (const required of ['windows.sandbox="mxc"', 'windows.allow_mxc=true', 'approval_policy=never', 'sandbox_workspace_write.exclude_tmpdir_env_var=true', 'sandbox_workspace_write.exclude_slash_tmp=true']) assert.ok(firstArgs.includes(required), 'first turn ' + required);
   const thread = '11111111-1111-4111-8111-111111111111'; const resumeArgs = defaults._cliArgs(thread);
   assert.deepEqual(resumeArgs.slice(0, 3), ['exec', 'resume', '--json']);
-  assert.ok(resumeArgs.includes('sandbox_mode=workspace-write')); assert.ok(resumeArgs.includes('approval_policy=on-request')); assert.ok(resumeArgs.includes('approvals_reviewer=auto_review')); assert.ok(resumeArgs.includes('model_reasoning_effort="xhigh"')); assert.equal(resumeArgs.includes('--approve-for-me'), false); assert.equal(resumeArgs.includes('--sandbox'), false);
+  assert.ok(resumeArgs.includes('sandbox_mode=workspace-write')); assert.ok(resumeArgs.includes('model_reasoning_effort="xhigh"')); assert.equal(resumeArgs.includes('--approve-for-me'), false); assert.equal(resumeArgs.includes('--sandbox'), false);
+  for (const required of ['windows.sandbox="mxc"', 'windows.allow_mxc=true', 'approval_policy=never', 'sandbox_workspace_write.exclude_tmpdir_env_var=true', 'sandbox_workspace_write.exclude_slash_tmp=true']) assert.ok(resumeArgs.includes(required), 'resume ' + required);
+  assert.equal(resumeArgs.includes('approvals_reviewer=auto_review'), false);
   assert.equal(resumeArgs[resumeArgs.length - 1], '-'); assert.equal(resumeArgs[resumeArgs.length - 2], thread);
   const readOnly = new CodexOfficialAdapter({ sandbox: 'read-only' }); assert.equal(readOnly.config.sandbox, 'read-only');
   assert.deepEqual(readOnly._cliArgs(null), ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'read-only', '--color', 'never', '-c', 'model_reasoning_effort="xhigh"', '-']);
