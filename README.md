@@ -31,7 +31,7 @@
 - **采集链路**：`codex1` 与 `agy1` 经 legacy 采集器写入并桥接到 v2；`codex2`、`agy2`、`cc1`、`cc2` 经 `lib/visible-journal.js` 消费适配器 `onEvent`，在回合进行中更新内存 journal（防抖落盘）并在终态同步持久化，因此运行中也能看到 Operator 输入与工具进度。
 - **隐私与长度**：隐藏推理正文永不写入日志；只写“思考阶段”提示。所有持久化可见文本（Operator 输入、工具参数/输出、正式回复、流式回复、迁移的旧 transcript／已有 typed entries、运行时错误）在 `makeEntry`／journal 写入边界统一按常见明文凭据形态脱敏：`sk-`／Stripe、GitHub PAT、Slack token、Google API key、AWS Access Key、JWT、裸 `Bearer` 与 `Authorization: Bearer`、`api_key`／`token`／`password` 等键值字段；脱敏为模式匹配，不保证覆盖编码、拆分或其他未知格式的凭据，真实密钥仍不得进入提示词或工具输出。工具输出保留尾部 2000 字符；单 lane 可见日志与 transcript 受 200000 字符预算约束。
 - **transcript 口径**：六路的 `transcript` 都是带标签的完整可见 journal（如 `[Operator·输入] …`、`[CC·工具调用] …`、`[Codex·正式回复] …`），不再只拼接最终回复；`codex_history` 与旧记录兼容解析继续可用。旧 v2 lane 若 `entries=[]` 但 `transcript` 非空，首次写入 typed entry 前先把旧文本迁入 `legacy` 条目，避免覆盖历史。
-- **前端与状态收敛**：`claude-thinking`／`claude-tool`／`claude-warning` 已补齐标签与样式；三族工具条目统一支持运行中、完成、失败与输出状态。工具条目保留调用 ID 并按 ID 结算开始项（并发乱序完成不会配错；三族适配器的带 ID 完成项找不到匹配开始项时都不会退化到 FIFO 或按名称认领 pending 工具），完成/失败/取消后不再残留 running 标记；`codex1` 与 v2 Codex 共用同一共享 formatter，非零退出码的失败文案与状态一致；cancelled 选择器合并到合法的 CSS 声明块。六路的状态行、会话 ID、停止本轮、网络/CLI 自检、滚动跟随和视图切换行为保持一致。
+- **前端与状态收敛**：`claude-thinking`／`claude-tool`／`claude-warning` 已补齐标签与样式；`codex1/agy1/codex2/agy2/cc1/cc2` 的历史渲染统一采用 `codex1` 色板——Operator 蓝色、咨询／继续青绿、信息灰、思考紫、工具琥珀、正式回复白底高亮、错误红、取消琥珀；Antigravity/Claude 的 info、thinking、tool、reply、error、warning 与对应 `codex1` 规则声明逐项一致。三族工具条目统一支持运行中、完成、失败与输出状态。工具条目保留调用 ID 并按 ID 结算开始项（并发乱序完成不会配错；三族适配器的带 ID 完成项找不到匹配开始项时都不会退化到 FIFO 或按名称认领 pending 工具），完成/失败/取消后不再残留 running 标记；`codex1` 与 v2 Codex 共用同一共享 formatter，非零退出码的失败文案与状态一致；cancelled 选择器合并到合法的 CSS 声明块。六路的状态行、会话 ID、停止本轮、网络/CLI 自检、滚动跟随和视图切换行为保持一致。
 
 ### 隔离 CLI 自备清单（全新安装与排障共用）
 

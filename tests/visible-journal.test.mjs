@@ -418,19 +418,43 @@ test('Claude and Antigravity explicit unknown tool IDs never claim pending start
   assert.equal(agyLane.entries.some(entry => JSON.stringify(entry).includes('must-be-ignored')), false);
 });
 
-test('client bundle exposes operator, thinking and tool labels/styles for all six lanes', () => {
+test('client bundle exposes six-lane labels and aligns non-codex1 history colors to the codex1 palette', () => {
   const code = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8');
   for (const kind of ['operator', 'codex-thinking', 'codex-tool', 'codex-reply', 'antigravity-thinking', 'antigravity-tool', 'antigravity-reply', 'claude-thinking', 'claude-tool', 'claude-reply', 'codex-warning', 'claude-warning']) {
     assert.ok(code.includes(`'${kind}':`) || code.includes(`${kind}: '`), 'label ' + kind);
     assert.ok(code.includes(`.dao-entry--${kind}`), 'css ' + kind);
   }
-  for (const family of ['codex', 'antigravity', 'claude']) {
-    assert.ok(code.includes(`.dao-entry--${family}-tool[data-entry-state="running"]`), family + ' running state');
-    assert.ok(code.includes(`.dao-entry--${family}-tool[data-entry-state="failed"]`), family + ' failed state');
-    assert.ok(code.includes(`.dao-entry--${family}-tool[data-entry-state="cancelled"]`), family + ' cancelled state');
-    const cls = `.dao-entry--${family}-tool`;
-    const combined = `${cls}[data-entry-state="failed"] .dao-tag,${cls}[data-entry-state="failed"] .dao-text,${cls}[data-entry-state="cancelled"] .dao-tag,${cls}[data-entry-state="cancelled"] .dao-text{color:#fca5a5}`;
-    assert.ok(code.includes(combined), family + ' valid failed/cancelled declaration block');
+  const cssStart = code.indexOf('var CSS = ['); const cssEnd = code.indexOf('var ACTIVITY_CSS = [', cssStart);
+  assert.ok(cssStart > 0 && cssEnd > cssStart, 'CSS array boundaries');
+  const cssLines = [...code.slice(cssStart, cssEnd).matchAll(/'([^']*)'/g)].map(match => match[1]);
+  const rules = new Map();
+  for (const cssLine of cssLines) {
+    if (!cssLine.includes('.dao-entry--')) continue;
+    for (const match of cssLine.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      for (const selector of match[1].split(',')) { const key = selector.trim(); rules.set(key, match[2].trim()); }
+    }
+  }
+  const declaration = selector => rules.get(selector);
+  const same = (reference, member, suffix, label) => {
+    assert.ok(declaration(reference), 'missing reference rule ' + reference);
+    assert.ok(declaration(member), 'missing member rule ' + member);
+    assert.equal(declaration(member), declaration(reference), `${label}: ${member} must match ${reference}`);
+  };
+  for (const group of [
+    { ref: '.dao-entry--codex-info', members: ['.dao-entry--antigravity-info', '.dao-entry--claude-info'], label: 'info' },
+    { ref: '.dao-entry--codex-thinking', members: ['.dao-entry--antigravity-thinking', '.dao-entry--claude-thinking'], label: 'thinking' },
+    { ref: '.dao-entry--codex-tool', members: ['.dao-entry--antigravity-tool', '.dao-entry--claude-tool'], label: 'tool' },
+    { ref: '.dao-entry--codex-reply', members: ['.dao-entry--antigravity-reply', '.dao-entry--claude-reply'], label: 'reply' },
+    { ref: '.dao-entry--codex-error', members: ['.dao-entry--antigravity-error', '.dao-entry--claude-error'], label: 'error' },
+    { ref: '.dao-entry--advisor-warning', members: ['.dao-entry--codex-warning', '.dao-entry--antigravity-warning', '.dao-entry--claude-warning'], label: 'warning' },
+    { ref: '.dao-entry--advisor-consult', members: ['.dao-entry--antigravity-consult'], label: 'consult' },
+    { ref: '.dao-entry--advisor-continue', members: ['.dao-entry--antigravity-continue'], label: 'continue' },
+  ]) for (const suffix of ['', ' .dao-tag', ' .dao-text']) for (const member of group.members) same(group.ref + suffix, member + suffix, suffix, group.label);
+  for (const member of ['.dao-entry--antigravity-tool', '.dao-entry--claude-tool']) {
+    const ref = '.dao-entry--codex-tool';
+    same(`${ref}[data-entry-state="running"]`, `${member}[data-entry-state="running"]`, '', 'tool running background');
+    same(`${ref}[data-entry-state="running"] .dao-tag::after`, `${member}[data-entry-state="running"] .dao-tag::after`, '', 'tool running marker');
+    for (const state of ['failed', 'cancelled']) for (const part of [' .dao-tag', ' .dao-text']) same(`${ref}[data-entry-state="${state}"]${part}`, `${member}[data-entry-state="${state}"]${part}`, part, 'tool ' + state);
   }
   assert.equal(code.includes('},.dao-entry'), false, 'no selector list appended after a closed declaration block');
   assert.ok(code.includes("if (!e || typeof e.text !== 'string' || !ENTRY_LABELS[e.kind]) continue;"));
