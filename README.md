@@ -1,8 +1,10 @@
 # dsh-advisor-orchestrator
 
-## v3.0.0 · 六 CLI／七方映射迭代（2026-12-31）
+## v3.0.1 · 六 CLI／七方映射（工具链自备文档修订，2027-01-02）
 
-> 当前版本：`3.0.0`。声明支持 DSH `>=0.3.0-rc.4 <0.5.0-0`、Node.js `>=22`。本版落地六路运行时、逐 Host 设置事务、离线迁移工具、设置页与插件本地隔离 CLI 工具链。三路 API 已按官方已配置供应商运行并通过真实调用；cc1 官方登录仍缺可启动的 `claude` 可执行文件。
+> 当前版本：`3.0.1`。声明支持 DSH `>=0.3.0-rc.4 <0.5.0-0`、Node.js `>=22`。`3.0.0` 落地六路运行时、逐 Host 设置事务、离线迁移工具、设置页与插件本地隔离 CLI 工具链；三路 API 已按官方已配置供应商运行并通过真实调用，cc1 官方登录仍缺可启动的 `claude` 可执行文件。
+>
+> `3.0.1` 为补丁文档修订：不改运行时代码与默认权限；补充三条 CLI2 的自备清单、`codex2` 伴随程序缺失的排障和验收、以及 2027-01-02 实测的读写边界。CLI 二进制与运行期 `local/` 不随仓库分发，由安装者或排障 agent 按本自述准备并核验。
 
 ### 六路与 Advisor 称呼
 
@@ -20,8 +22,53 @@
 ### 工具链与模型口径
 
 - **不再由插件配置模型**：API 卡只选择官方已配置的供应商；不再填写 Base URL、模型、写作模型、鉴权方式或中央凭据代号。模型与可用模型清单由各 CLI 侧处理。Codex 工具（codex1／codex2）仍可按调用传 `model`、`reasoning_effort`，未传时由 CLI 默认决定；其余自定义 API 路不向 CLI 注入模型或 `ANTHROPIC_MODEL`。
-- **三条隔离 CLI 已部署在插件 `local/toolchains/`**：codex2 为官方 Codex CLI `0.180.0-alpha.5.1`；agy2 为本机 Antigravity CLI `1.6.6` 的隔离副本；cc2 为 npm `@anthropic-ai/claude-code@2.1.358` 的本地安装（`claude.exe` `2.1.358`）。官方登录路沿用各自官方环境。
+- **三条隔离 CLI 的已验证版本基线**：codex2 为官方 Codex CLI `0.180.0-alpha.5.1`；agy2 为 Antigravity CLI `1.6.6` 的隔离副本；cc2 为 npm `@anthropic-ai/claude-code@2.1.358` 的本地安装（`claude.exe` `2.1.358`）。这些二进制不随仓库分发，全新安装或排障时按下文“隔离 CLI 自备清单”准备；官方登录路沿用各自官方环境。
 - **cc1 登录态**：目前 `cc1` 启用后调用返回 `CLAUDE_SPAWN_FAILED: spawn claude ENOENT`，因为 `PATH` 尚无 `claude` 可执行文件，或未设置 `DSH_ADVISOR_CC1_CLI`；需先让 cc1 找到官方 Claude Code CLI，才能继续验证真正的登录异常。
+
+### 隔离 CLI 自备清单（全新安装与排障共用）
+
+自定义 API 路不随仓库发布 CLI 二进制；安装者或排障 agent 按下表自备，并放入插件运行期目录 `local/`（Git 忽略）。以下路径均以 `<插件目录>` 为根：
+
+| lane | 目标位置 | 自备内容 |
+| --- | --- | --- |
+| `codex2` | `<插件目录>/local/toolchains/codex2/current/` | 从**同一版本**官方 Codex 桌面应用安装包的 `app\resources\` 复制 `codex.exe`、`codex-code-mode-host.exe`；建议同批复制 `codex-command-runner.exe`、`codex-windows-sandbox-service.exe`、`codex-windows-sandbox-setup.exe`、`rg.exe`（存在则复制，不与旧版本混搭）。 |
+| `agy2` | `<插件目录>/local/toolchains/agy2/current/agy.exe` | 复制本机已安装的 Antigravity CLI `agy.exe`（当前实测 `1.6.6`）。 |
+| `cc2` | `<插件目录>/local/toolchains/cc2/current/` | 在该目录用 npm 本地安装 `@anthropic-ai/claude-code`（当前实测 `2.1.358`），保留 `node_modules/`，并把 Windows x64 包内 `claude.exe` 放到 `current/claude.exe`；不要只复制一个脱离依赖树的二进制。 |
+
+**`codex2` 必须成套复制。** 当前 Codex CLI `0.180.0-alpha.5.1` 的 `exec` 工具（code mode）会在运行时从 `codex.exe` 同目录启动 `codex-code-mode-host.exe`。只复制 `codex.exe` 时，`codex.exe --version` 与 `adv_lanes=ready` 仍可通过，但第一次真实文件或命令工具调用就会失败：
+
+```text
+failed to spawn code-mode host <插件目录>\local\toolchains\codex2\current\codex-code-mode-host.exe: host executable was not found
+```
+
+最小自备命令（PowerShell；把两个占位符替换为本机实际目录）：
+
+```powershell
+$pluginDir = '<插件源码目录>'
+$codexResources = '<官方 Codex 桌面应用安装目录>\app\resources'
+$dst = Join-Path $pluginDir 'local\toolchains\codex2\current'
+New-Item -ItemType Directory -Force -Path $dst | Out-Null
+$required = @('codex.exe', 'codex-code-mode-host.exe')
+$companions = @('codex-command-runner.exe', 'codex-windows-sandbox-service.exe', 'codex-windows-sandbox-setup.exe', 'rg.exe')
+foreach ($name in @($required + $companions)) {
+  $src = Join-Path $codexResources $name
+  if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $dst $name) -Force }
+}
+foreach ($name in $required) {
+  if (-not (Test-Path -LiteralPath (Join-Path $dst $name))) { throw "missing $name" }
+}
+```
+
+**验收标准（`ready` 不等于完整）：** `adv_lanes` 返回 `codex2 ready` 只表示主程序和配置可用，不检查伴随程序。配置完成后必须让 `codex2` **真实读取一个内容已知的测试文件并原样输出正文**，同时核对：
+
+1. `codex2` 的可见最终回答与测试文件正文一致；
+2. `codex2` 原生会话记录中该轮存在自己的工具调用（如 `custom_tool_call` → `exec`）且执行成功（`exit_code=0`），不能只检查 `--version`、普通问答或“已受理”。
+
+**排障映射：** 老用户看到上述 `host executable was not found`，直接判定为伴随程序缺失：从同版本官方 Codex 包 `app\resources` 复制 `codex-code-mode-host.exe` 到 `local\toolchains\codex2\current\`，再重跑真实读取验收；不要先重复重启、重装或更换供应商。
+
+**更新后复核：** 当前 `3.0.1` 的“检查更新／点击更新”仍只替换 `codex.exe`，未同步伴随程序（本补丁未改 `lib/cli-updater.js`）。每次 CLI 更新后，安装者或排障 agent 必须按同一官方来源重新同步同批伴随文件并重跑读取验收。
+
+**`agy2`／`cc2` 的已验收边界（2027-01-02）：** 两条工具链在当前版本均可启动并读取**会话工作区内**文件。但当前适配器以非交互 print 模式运行，未配置工具权限自动审批：读取工作区外路径（例如用户桌面文件）会被权限拦截；工作区写入同样无法完成。其中 `agy2` 打印模式会软拒绝 `ReadFile`／`Edit` 并可能返回 `ANTIGRAVITY_EMPTY_ANSWER`；`cc2` 的 `Read`／`Write` 返回未授权错误，且存在工具已拒绝但最终文本仍称 `DONE` 的假成功风险。上述是独立于“CLI 自备/缺伴随程序”的权限适配问题，不能靠复制文件解决；`codex2` 的文件读取已验证恢复，但首轮沙箱记录仍为 `read-only`，**写入能力尚未验收**，不能将读取通过等同于读写均已通过。
 
 ### CLI 工具链更新
 
@@ -34,7 +81,7 @@
 ### 安装步骤（全新安装或升级）
 
 1. 确认当前 DSH profile 指向本插件并保留备份；设置位于插件目录 `local/hosts/<hostKey>/`，按 DSH home/profile 分区，不跨 Host 共用运行配置。API 密钥不写入插件目录：插件只读官方供应商已引用的 DSH 中央凭据文件（如 `$DSH_HOME/.credentials.yaml` 的 `refs:`）。插件设置文件只保存官方供应商代号 `provider_id`，不保存密钥、Base URL、模型、写作模型或凭据别名；`local/` 被 Git 忽略，但不是访问控制。
-2. 自定义 API 路将合规 CLI 准备到 `local/toolchains/codex2/current/`、`local/toolchains/agy2/current/`、`local/toolchains/cc2/current/`（或宿主支持的覆写路径）；官方登录路沿用官方环境，插件不复制 token。cc1 与 cc2 不共享配置目录。
+2. 自定义 API 路按上文“隔离 CLI 自备清单（全新安装与排障共用）”准备到 `local/toolchains/codex2/current/`、`local/toolchains/agy2/current/`、`local/toolchains/cc2/current/`（或宿主支持的覆写路径），特别是 `codex2` 必须同时具备 `codex.exe` 与 `codex-code-mode-host.exe`，并通过真实读取验收；官方登录路沿用官方环境，插件不复制 token。cc1 与 cc2 不共享配置目录。
 3. **从 2.2.5 升级且已有在役 codex1／agy1**：先结束两个现有 ADV 当前回合并停止新调用，确认没有运行中 invocation；**建议正常停止旧 DSH 形成离线停写窗口**。在线热迁移尚未开放。
    - `node scripts/migrate-sessions.mjs plan --state-dir "<实际 DSH_HOME>\advisor-orchestrator"`：只读检查旧 v1 `sessions.json`；运行中标志、重复/损坏记录会拒绝。
    - `node scripts/migrate-sessions.mjs migrate --write --state-dir "<实际 DSH_HOME>\advisor-orchestrator"`：自动备份旧表，原子生成 `sessions.v2.json`，不改旧 v1。

@@ -1,6 +1,6 @@
 {
   "name": "dsh-advisor-orchestrator",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": true,
   "type": "module",
   "description": "DeepSeek Harness six-lane Advisor plugin: codex1/2, agy1/2, cc1/2; per-host settings, isolated CLI execution, v1→v2 migration, right-sidebar replay and official login quota.",
