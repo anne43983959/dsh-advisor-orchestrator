@@ -1469,7 +1469,9 @@ test('P0-5 shutdown and dispose report reap failures and a disposed instance can
       const fresh = await rtNew.consult('cc2', 'sid-new', { prompt: 'new', cwd: work }); assert.equal(fresh.ok, true);
       await new Promise(resolve => setTimeout(resolve, 130));
       const table = JSON.parse(fs.readFileSync(path.join(sd2, 'sessions.v2.json'), 'utf8'));
-      assert.equal(table.sessions.find(s => s.sessionId === 'sid-new')?.lanes?.cc2?.transcript, 'new cc2');
+      const cc2Lane = table.sessions.find(s => s.sessionId === 'sid-new')?.lanes?.cc2;
+      assert.match(cc2Lane.transcript, /^\[Operator·输入\] new\n\[CC·信息\] invocation /);
+      assert.match(cc2Lane.transcript, /\[CC·正式回复\] new cc2\n\[CC·信息\] 回合完成/);
       assert.equal(table.sessions.find(s => s.sessionId === 'sid-old'), undefined);
       await rtNew.disposeAsync();
     } finally { fs.rmSync(sd2, { recursive: true, force: true }); }

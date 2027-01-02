@@ -1,10 +1,10 @@
 # dsh-advisor-orchestrator
 
-## v3.0.1 · 六 CLI／七方映射（工具链自备文档修订，2027-01-02）
+## v3.1.0 · 六路终端可见日志对齐（2027-01-02）
 
-> 当前版本：`3.0.1`。声明支持 DSH `>=0.3.0-rc.4 <0.5.0-0`、Node.js `>=22`。`3.0.0` 落地六路运行时、逐 Host 设置事务、离线迁移工具、设置页与插件本地隔离 CLI 工具链；三路 API 已按官方已配置供应商运行并通过真实调用，cc1 官方登录仍缺可启动的 `claude` 可执行文件。
+> 当前版本：`3.1.0`。声明支持 DSH `>=0.3.0-rc.4 <0.5.0-0`、Node.js `>=22`。`3.0.0` 落地六路运行时、逐 Host 设置事务、离线迁移工具、设置页与插件本地隔离 CLI 工具链；三路 API 已按官方已配置供应商运行并通过真实调用，cc1 官方登录仍缺可启动的 `claude` 可执行文件。
 >
-> `3.0.1` 为补丁文档修订：不改运行时代码与默认权限；补充三条 CLI2 的自备清单、`codex2` 伴随程序缺失的排障和验收、以及 2027-01-02 实测的读写边界。CLI 二进制与运行期 `local/` 不随仓库分发，由安装者或排障 agent 按本自述准备并核验。
+> `3.1.0` 补齐六路终端的可见会话重建：`codex1/agy1/codex2/agy2/cc1/cc2` 除余量条外统一显示 Operator 输入、思考阶段、工具调用与输出、正式回复、回合完成和错误/取消。`3.0.1` 的工具链自备清单、`codex2` 伴随程序排障及读写边界说明继续有效；CLI 二进制与运行期 `local/` 不随仓库分发，由安装者或排障 agent 按本自述准备并核验。
 
 ### 六路与 Advisor 称呼
 
@@ -24,6 +24,14 @@
 - **不再由插件配置模型**：API 卡只选择官方已配置的供应商；不再填写 Base URL、模型、写作模型、鉴权方式或中央凭据代号。模型与可用模型清单由各 CLI 侧处理。Codex 工具（codex1／codex2）仍可按调用传 `model`、`reasoning_effort`，未传时由 CLI 默认决定；其余自定义 API 路不向 CLI 注入模型或 `ANTHROPIC_MODEL`。
 - **三条隔离 CLI 的已验证版本基线**：codex2 为官方 Codex CLI `0.180.0-alpha.5.1`；agy2 为 Antigravity CLI `1.6.6` 的隔离副本；cc2 为 npm `@anthropic-ai/claude-code@2.1.358` 的本地安装（`claude.exe` `2.1.358`）。这些二进制不随仓库分发，全新安装或排障时按下文“隔离 CLI 自备清单”准备；官方登录路沿用各自官方环境。
 - **cc1 登录态**：目前 `cc1` 启用后调用返回 `CLAUDE_SPAWN_FAILED: spawn claude ENOENT`，因为 `PATH` 尚无 `claude` 可执行文件，或未设置 `DSH_ADVISOR_CC1_CLI`；需先让 cc1 找到官方 Claude Code CLI，才能继续验证真正的登录异常。
+
+### 六路终端可见日志
+
+- **统一模型**：`codex1`、`agy1`、`codex2`、`agy2`、`cc1`、`cc2` 除登录路专属的账户余量条外，共用同一套可见会话日志：Operator 输入、咨询／受理信息、思考阶段提示、工具开始／完成／可见输出、正式回复、回合完成与错误／取消。
+- **采集链路**：`codex1` 与 `agy1` 经 legacy 采集器写入并桥接到 v2；`codex2`、`agy2`、`cc1`、`cc2` 经 `lib/visible-journal.js` 消费适配器 `onEvent`，在回合进行中更新内存 journal（防抖落盘）并在终态同步持久化，因此运行中也能看到 Operator 输入与工具进度。
+- **隐私与长度**：隐藏推理正文永不写入日志；只写“思考阶段”提示。所有持久化可见文本（Operator 输入、工具参数/输出、正式回复、流式回复、迁移的旧 transcript／已有 typed entries、运行时错误）在 `makeEntry`／journal 写入边界统一按常见明文凭据形态脱敏：`sk-`／Stripe、GitHub PAT、Slack token、Google API key、AWS Access Key、JWT、裸 `Bearer` 与 `Authorization: Bearer`、`api_key`／`token`／`password` 等键值字段；脱敏为模式匹配，不保证覆盖编码、拆分或其他未知格式的凭据，真实密钥仍不得进入提示词或工具输出。工具输出保留尾部 2000 字符；单 lane 可见日志与 transcript 受 200000 字符预算约束。
+- **transcript 口径**：六路的 `transcript` 都是带标签的完整可见 journal（如 `[Operator·输入] …`、`[CC·工具调用] …`、`[Codex·正式回复] …`），不再只拼接最终回复；`codex_history` 与旧记录兼容解析继续可用。旧 v2 lane 若 `entries=[]` 但 `transcript` 非空，首次写入 typed entry 前先把旧文本迁入 `legacy` 条目，避免覆盖历史。
+- **前端与状态收敛**：`claude-thinking`／`claude-tool`／`claude-warning` 已补齐标签与样式；三族工具条目统一支持运行中、完成、失败与输出状态。工具条目保留调用 ID 并按 ID 结算开始项（并发乱序完成不会配错；三族适配器的带 ID 完成项找不到匹配开始项时都不会退化到 FIFO 或按名称认领 pending 工具），完成/失败/取消后不再残留 running 标记；`codex1` 与 v2 Codex 共用同一共享 formatter，非零退出码的失败文案与状态一致；cancelled 选择器合并到合法的 CSS 声明块。六路的状态行、会话 ID、停止本轮、网络/CLI 自检、滚动跟随和视图切换行为保持一致。
 
 ### 隔离 CLI 自备清单（全新安装与排障共用）
 

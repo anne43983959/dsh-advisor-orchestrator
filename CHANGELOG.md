@@ -2,6 +2,16 @@
 
 本项目遵循语义化版本；`1.0.0` 起功能集合闭合并进入正式发布。以下为面向公开发布的变更摘要，更早的 `0.1.0-dev.N` 条目保留为开发史。
 
+## 3.1.0 — 六路终端可见日志对齐（2027-01-02）
+
+- **统一六路可见会话**：新增 `lib/visible-journal.js`，`codex2`／`agy2`／`cc1`／`cc2` 的 `MultiLaneRuntime` 现在消费适配器 `onEvent`，在回合进行中记录并增量持久化 `operator`、族缀 `-thinking`、`-tool`（开始／完成／可见输出）、`-reply`、`-info`、`-warning`／`-error`；`transcript` 改为带标签的完整可见 journal，不再只保存最终回复。
+- **补齐 legacy 缺口**：`agy1` 通过共享 Antigravity 事件提取器新增思考阶段与 `antigravity-tool`（含 `tool_info` 参数与输出）记录；原有 `codex1` 的 Operator 输入、思考阶段、工具调用和回复记录保持不变。
+- **前端六路一致**：`lib/client.js` 新增 `claude-thinking`、`claude-tool`、`claude-warning`、`codex-warning` 标签与样式，并统一三族工具的 running／failed／输出状态展示；六个终端除账户余量条外共用同一套可见日志渲染。
+- **实时性**：v2 运行中 invocation 先在内存 journal 中更新并由显示投影读取，120ms 防抖写入 `sessions.v2.json`，终态及失败时强制落盘；停止/回收流程会清理待写定时器。
+- **ADV 验收整改（三轮）**：统一所有持久化可见文本边界的 `redactVisible`（含回复、流式片段、旧 transcript、已有 entries、legacy AGY 累计 delta/最终回复、legacy 与 lane-runtime 错误）；`makeEntry` 构造时脱敏，`advisor-service` 改用共享 Codex/Antigravity 工具 formatter 并在写入时保留 `toolId`；v2 与 legacy 均按 `toolId` 结算，带 ID 的未知/不匹配完成项不回退 FIFO；失败/取消后无遗留 running；旧 v2 `entries=[]` 非空 transcript 首次写入前迁入 `legacy`；修复 legacy Codex1 非零退出码失败文案/状态；cancelled CSS 与 failed 合并为合法选择器块。
+- **验证**：`tests/visible-journal.test.mjs` 12/12 通过，覆盖三族事件归一化、隐藏推理隔离、裸 token/键值脱敏、回复/旧 transcript/已有 entries/运行时错误边界脱敏、legacy AGY 流式分段与最终回复脱敏、旧 v2 历史保留、并发工具按 ID 乱序与正常顺序结算、Codex/Claude/Antigravity 显式未知 ID 不认领 pending、失败/取消状态收敛、非零退出码文案、legacy `agy1` 与 codex1 路径、实时刷新、`codex2`／`agy2`／`cc1`／`cc2` 持久化、前端标签与 CSS 选择器结构；`npm run check`、`git diff --check` 通过。不含 `cli-updater` 的 node:test 五套件 76/76 通过；`cli-updater` 本轮复跑在本机杀毒/同步环境创建伪 `claude.exe` 时挂起（此前完整轮次通过，更新器未改动），非断言失败；`node tests/run-tests.mjs` 46/47 通过，唯一失败是既有配额测试固定日期 `2026-12-31` 已过期，与本次日志改动无关。Astra 验收代理最终只读复验结论 PASS，独立重跑 `tests/visible-journal.test.mjs` 12/12、`git diff --check` 通过；真实 CLI 原始事件与宿主热载浏览器 UI E2E 仍未验。
+- **版本范围**：新增可见日志模块与回归测试，修改 `lib/lane-runtime.js`、`lib/advisor-service.js`、`lib/client.js`、`package.json` 与自述；不改变六路调用协议、凭据处理和账户余量来源。
+
 ## 3.0.1 — 工具链自备与 codex2 伴随程序排障文档（2027-01-02）
 
 - **文档修订**：补充三条隔离 CLI2 的自备来源、目标目录与完整文件清单，明确 `codex2` 必须同时复制 `codex.exe` 与 `codex-code-mode-host.exe`；增加缺失伴随程序的报错映射、最小验收标准与“每次 CLI 更新后重新同步伴随文件”的维护要求。
