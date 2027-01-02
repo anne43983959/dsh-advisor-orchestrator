@@ -139,24 +139,20 @@ foreach ($name in $required) {
 
 ### 验证与边界
 
-- `npm run check` 通过；`npm test`（非 cli-updater 套件）通过：legacy 47/47 + node 64/64（共 111；cli-updater 9 项沿用此前通过，本轮未重跑以避免火绒假 Claude 弹窗；含六路显示投影、Claude 额度 NaN／不可用刷新与刷新脚本、`/quota` 合并、六页渲染与 1/2 对等性、legacy→v2 桥接与 v2 失败错误行；并新增 P0 四批回归：通道授权与新鲜适配器/凭据轮换、物化配置漂移、apply 存储预检与源冻结、六路 cwd 矩阵与规范化根目录拒绝、契约注入与 ORC 待命闸门、legacy v2 读写存储重载续聊、运行中/取消/定向取消/退出回收与重载竞争、apply().dispose 中止 multi、活动 invocation 所有权保护、工作区失效后 get/wait/cancel、回收失败持久化与有界等待、abort 后迟到结果、取消错误渲染、迁移 fresh pending 恢复/连续故障/运行时 verify、持久化失败可见性、更新器并发/版本核对/回滚失败保留/busy 重试、legacy 持久化失败可见性与重试恢复、悬挂回收 Promise 跟踪、Windows 单根分隔符 cwd 拒绝、Claude stdin 长文与 cwd 拒绝、网络/CLI 状态按钮浏览器代理探测与每页隔离、供应商家族关键词过滤与跨协议可选）。rc2 实机三路 API 已应用（codex2→`scai-chatgpt` 4/4、agy2→`scai-gemini` 5/5、cc2→`scai-claude` 6/6），设置文件与插件目录扫描无真实凭据值。
-- 真实调用“请只回复 hello world”：codex1（官方 app-server 适配器直调）、codex2、agy2（修复 Antigravity `/v1beta` 重复拼接后）、cc2 均返回 `hello world`；agy1 官方 CLI 返回个人额度 `RESOURCE_EXHAUSTED`（429，约 135h44m 后重置）；cc1 启用后返回 `CLAUDE_SPAWN_FAILED: spawn claude ENOENT`（尚未到登录认证阶段）。
-- 随包技能已由草稿修订并投放为契约 **2026-12-30.5**（技能目录 home `skills/advisor-orchestrator-modes` 与插件 `assets/advisor-orchestrator-modes` 树哈希均为 `b5fccbdd2d4ac63dfed9c51aff94964f06f979de3c3dc3e3874a862934aa2e61`，五文件合计 89,997 字节，记录 `.sandbox/hotdoc-records/advisor-orchestrator-modes-20261231-035605.json`）；含六路工具、子代理 ADV 仅临时替代且不得升格 ORC、CLI1 额度用完后优先切 CLI2、Gemini 写作审阅需用户显式要求、Claude 中文场景与无需自备等修正；本版同步 API 路按登记模型家族关键词过滤（协议不匹配由 CLI 报错）；ADV 模型选择与任务分流：ChatGPT 只用当时最新 Astra；合规的操作型咨询／取证可降为中（medium），其余维持 xhigh 或 max；禁止请求 ADV 代做纯操作型与纯文本生成（指根据提示直接写作／从零起草成文）任务，改由 cOPE／子代理承担（Pro 类型重型任务优先常驻 sOPE，即使无并发；并行／并发或符合§3.2条件时按需拉起 nOPE）；段落润色、措辞检查／替换、改写表达等属审阅任务常规操作，归 ADV 一般审阅。
+- 2027-01-02 本地验证：`npm run check`、`git diff --check` 通过；`tests/visible-journal.test.mjs` 12/12、`tests/permissions.test.mjs` 2/2、非 `cli-updater` 的 node:test 五套件合计 78/78 通过；`node tests/run-tests.mjs` 46/47，唯一失败是既有配额测试把 `2026-12-31` 写死为“未到期周余量”的过期日期断言。`cli-updater` 本轮未重跑（本机杀毒/同步环境创建伪 `claude.exe` 时挂起，非断言失败）。离线回归覆盖六路显示投影、可见日志与脱敏、历史配色一致、额度解析/刷新/悬停、六路 cwd 与权限参数、物化配置漂移、legacy→v2 桥接、持久化失败可见性、取消/回收/迁移/更新器并发保护等；设置文件与插件目录扫描无真实凭据值。
+- 权限实测（2027-01-02）：`codex1`／`codex2`（首轮与续聊）和 `agy1`／`agy2` 可读取工作区外测试文件，仅允许当前工作区写入并排除 `Temp/TMP`；工作区外写入与 `apply_patch` 越界被拒；`agy1` 终端沙箱拒绝工作区外写、`agy2` 命令被拒；`cc2` 可读工作区，桌面读取被自动拒绝且写入未落地；`cc1` 缺 `claude` 可执行文件，未实测。四路适配器改动需在无活动 ADV 的窗口重载/重启宿主后在线生效；`agy1/agy2` 配置规则即时生效。桌面测试文件未被修改。
+- 随包技能为契约 **2026-12-30.5**（`assets/advisor-orchestrator-modes/` 随仓库分发；home 已装同名技能时让位），含六路工具、ADV／ORC 角色边界、子代理 ADV 仅临时替代且不得升格 ORC、CLI1 额度用完后优先切 CLI2、选模与写作分层、Gemini 写作审阅需用户显式要求、Claude 中文场景等规则；API 路按登记模型家族关键词过滤（协议不匹配由 CLI 报错）。
 - 六路侧栏均已接入 `/display` 的 `lanes` 投影：legacy codex1/agy1 的持久化读写经 `lib/legacy-bridge.js` 使用 `sessions.v2.json` 的 `lanes.codex1/agy1`（不改迁移源 `sessions.json`），重启后恢复 native 映射与 journal 并继续原会话；`/display` 优先读取 v2 的 legacy lanes，修复 v2 存在时 legacy 页面空白与当前消息不显示的问题。v2 codex2/agy2/cc1/cc2 来自 `sessions.v2.json` 与运行时活动状态，失败/取消时也写入 lane 记录与错误行。cc1 真实登录余额未验，当前额度刷新写 unavailable／`LOGIN_REQUIRED`，只通过 NaN／不可用静态测试；Claude 额度默认未注入真实 `queryClaude`，真实官方查询未接入。设置页与六路侧栏通过渲染级契约测试，未做浏览器截图复验。
-- 热载：只改 `lib/client.js` 可由 rc.2 客户端 HMR 替换；修改宿主文件需无 ADV 运行窗口显式重载/重启，不能假设保存即生效。
+- 热载：修改 `lib/client.js` 后需确保客户端插件 HMR 接收器与 `pnpm run dev:web` 可用；修改宿主端/适配器文件需在无活动 ADV 的维护窗口显式重载/重启 DSH，不能假设保存即生效。
 
 
 ---
 
-## 历史基线：v2.2.5
-以下为 v2.2.5 原始自述，与 v3 冲突处以上方新章节为准。
+## 详细说明
 
-DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续聊的外部 Advisor，接入当前 DSH 会话，并提供只读专用终端、账户余量、实际外链服务可用性显示、agent 自主 Clash 节点操作与会话级许可控制。
+以下章节描述当前 v3.1.1 六路实现；历史版本变更见 [CHANGELOG.md](CHANGELOG.md)。本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity、Claude 等名称仅用于说明兼容的外部产品。
 
-> 当前正式版本：`2.2.5`（随包技能契约 `2026-12-26.1`，文件型材料以具体本机路径交接、每轮收尾由 ADV／ORC 双验收交付物与总体进度；沿用 cOPE／sOPE／nOPE 集群、Pro／Flash 分工与生成术语）。（Windows 优先；无 IP 门控或自动节点切换，属于与 1.x 不同的显式行为契约）。适配 DSH `>=0.3.0-rc.4 <0.4.0-0`、Node.js `>=22`。
-> 本插件与 OpenAI、Google、DeepSeek 官方无隶属关系；Codex、Antigravity 等名称仅用于说明兼容的外部产品。
-
-## 随包技能：路径交接、收尾验收与协作分工（契约 2026-12-26.1；选模策略仅在操作员卷一）
+## 随包技能：路径交接、收尾验收与协作分工（契约 2026-12-30.5；选模策略仅在操作员卷一）
 
 - **角色与缩写**：Advisor（顾问，ADV）、Orchestrator（指挥，ORC）、Operator（操作员，OPE）、Chief Operator（首席操作员，cOPE）、Secretary Operator（秘书操作员，sOPE）、Normal Operator（普通操作员，nOPE）。cOPE 直接对接用户与 ADV／ORC；OPE 集群由 cOPE 与其子代理共同构成。
 - **ADV 与 ORC**：ADV 不接管 cOPE 的用户接口，不直接对交付结果负责，但应尽交付质检与充分修订意见、方法之责。ORC 是临时升格的深度协作，可由 ADV 和 cOPE 在关键任务节点建议、须用户授权或直接要求时启用；ORC 接管用户接口与交付责任，亲自自备、取证、判断并生成最终回复。ADV 可建议切换模式但不能自行切换角色。
@@ -174,10 +170,10 @@ DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续
 
 ## 功能总览
 
-- **双后端 Advisor**：Codex 使用官方 app-server 持久 JSON-RPC 会话，保留原生线程并支持中途插话；Antigravity 使用官方 `agy` CLI 的 `stream-json` 通道，同一 DSH 会话自动续聊同一 Antigravity 会话。
+- **六路 Advisor**：`codex1`（官方 app-server 持久 JSON-RPC，保留原生线程并支持中途插话）、`codex2`（隔离 API1，`exec` 首轮与 `resume`）、`agy1`／`agy2`（官方 Antigravity `stream-json` print，同一 DSH 会话自动续聊原生会话）、`cc1`／`cc2`（官方登录／隔离 API3 的 Claude Code）；各路互不静默回退。
 - **模型与写作路由**：`antigravity_consult` 默认 `advice` 使用当前高性能档 `gemini-4-hydrogen-xhigh`；`writing` 按需优先 `gemini-helium-xhigh`。Codex 可在首次咨询时选择 `model` 与 `reasoning_effort`，`fresh:true` 新建原生线程并替换该 DSH 会话的映射。具体型号以当前官方 CLI 可用列表为准。
 - **会话隔离**：每个 DSH 会话拥有独立的逻辑线程映射、运行中 invocation、可见输出缓存、本地持久日志与许可开关；工具不能读取或控制其他 DSH 会话的 Advisor。
-- **右侧只读 Advisor 终端**：原生右侧边栏标签，只作为本地会话日志的显示 UI，与 CLI 生命周期解耦；可切换 Codex／Antigravity 视图，从增量落盘的本地会话记录重建可见交互历史、运行阶段、工具进度与最终回复，允许轮询与落盘延迟；不输出隐藏推理，不冒充 OS PTY。
+- **右侧只读 Advisor 终端**：原生右侧边栏标签，只作为本地会话日志的显示 UI，与 CLI 生命周期解耦；可在六个 CLI 只读视图间切换，从增量落盘的本地会话记录重建可见交互历史、运行阶段、工具进度与最终回复，允许轮询与落盘延迟；不输出隐藏推理，不冒充 OS PTY。
 - **Advisor／Orchestrator 协作指南与四份角色卷**：`SKILL.md` 含共同共识、角色全称→缩写名词解释、ADV模式／ORC模式、合规 PTC banner 与四卷索引；附件严格四份（Operator／Advisor 各卷一常态、卷二仅 ORC模式按需）。
 - **持久账户余量**：Codex／Antigravity 各两条进度条（5 小时、周），来自官方返回值，快照原子写盘并共享。自动后台刷新只在成功 CLI 回复实际进入 DSH 工具上下文时发生；失败、取消、池化 CLI 回收、宿主退出、侧边栏轮询都不刷新。`codex_quota`／`antigravity_quota` 是 agent 显式查询，可按需更新。额度探针的短命 PID 仍从 CLI 活跃指示灯排除。
 - **网络与 CLI 状态按钮（仅显示，不是闸门）**：终端按钮栏按六个 CLI 页面分别在内存中保存状态，浏览器通过代理探测服务商（cli1 固定官方入口，cli2 通过同源 `/network-target` 读取当前所选供应商的脱敏 origin；`fetch` `no-cors` HEAD），不落盘；显示 `网络可用/不可用 · CLI未启动/已启动`，自检中灰色“正在自检”，网络不可用红框红字（无论 CLI 是否启动），可用但未启动蓝框蓝字，可用且已启动绿框绿字。触发时机：侧边栏打开／切到对应 CLI 页、CLI 状态变更、点击按钮、按钮状态缓存不可用。任何结果都不阻断或自动切换 CLI。旧的 `adv_ip_check` 仍保留为 agent 只读出口归属诊断工具，不再驱动该按钮。
@@ -191,7 +187,7 @@ DeepSeek Harness（DSH）插件：把 **Codex** 与 **Antigravity** 作为可续
 | 组件 | 要求 |
 | --- | --- |
 | 操作系统 | 当前在 Windows 上实测；进程枚举与取消路径含 Windows 专属实现 |
-| DSH | `0.3.0-rc.4` 系列，manifest 声明 `>=0.3.0-rc.4 <0.4.0-0` |
+| DSH | 实测 DSH `0.4.0-rc.2`；manifest 声明 `>=0.3.0-rc.4 <0.5.0-0` |
 | Node.js | `>=22` |
 | Codex | 已安装并登录的官方桌面 Codex；插件每次 spawn 动态选择 `%ProgramFiles%\WindowsApps\OpenAI.Codex_*\app\resources\codex.exe` 最高版本，默认配置目录 `~/.codex`；显式 `codexExecutable` 仅作高级覆盖 |
 | Antigravity | 官方 `agy.exe`（默认 `%LOCALAPPDATA%/agy/bin/agy.exe`）及可用的官方账号 |
@@ -211,7 +207,7 @@ git clone https://github.com/anne43983959/dsh-advisor-orchestrator.git
 
 具体追加依赖、安装与重载命令随 DSH 版本而变，请使用与你的 DSH 实例匹配的 `dsh plugin` 帮助或插件管理页。安装后，Host 半提供 Operator 工具与 HTTP 路由，客户端半在对话 Composer 和右侧边栏注册 UI。`cordis.patch.yml` 只声明插件 bundle，不内嵌个人配置。
 
-## Operator 工具（15 个）
+## Operator 工具（19 个）
 
 工具属于 DSH Operator；Advisor 输出仅作为外部建议，不等于用户授权，也不等于 DSH Operator 已执行。
 
@@ -219,15 +215,15 @@ git clone https://github.com/anne43983959/dsh-advisor-orchestrator.git
 
 | 工具 | 参数 | 作用 |
 | --- | --- | --- |
-| `codex_consult` | `task_kind:'advice'`、`prompt` 必填；可选 `request_id`、`model`、`reasoning_effort`、`fresh` | 为当前 DSH 会话开始 Codex 咨询；无映射线程则新建，已有则沿同一原生线程继续。`fresh:true` 在新线程成功启动后替换该 DSH 会话的映射。返回 `invocation_id`。 |
-| `codex_continue` | `prompt` 必填；可选 `request_id` | 沿用当前 DSH 会话的 Codex 原生线程继续下一轮。等待本轮结束后再发下一轮时用它。 |
+| `codex_consult` | `cli` 可选（`codex1`／`codex2`，默认 `codex1`）；`task_kind:'advice'`、`prompt` 必填；可选 `request_id`、`model`、`reasoning_effort`、`fresh` | 为当前 DSH 会话开始 Codex 咨询；`codex1` 走官方登录／app-server，`codex2` 走隔离 API1／`exec`。无映射线程则新建，已有则沿同一原生线程继续；`fresh:true` 在新线程成功启动后替换映射。返回 `invocation_id`。 |
+| `codex_continue` | `cli` 可选（`codex1`／`codex2`，默认 `codex1`）；`prompt` 必填；可选 `request_id` | 沿用当前 DSH 会话对应 Codex 通道的原生线程继续下一轮。 |
 | `codex_interject` | `invocation_id`、`prompt` 必填；可选 `request_id` | 通过官方 app-server `turn/steer` 把 Operator 文本注入当前运行中的 Codex 回合；仅支持当前 DSH 会话拥有的 Codex invocation。 |
 | `codex_wait` | `invocation_id` 必填；可选 `timeout_ms`（0..120000，默认 30000） | 有界等待当前会话拥有的 invocation 结束或超时。 |
 | `codex_get` | `invocation_id` | 非阻塞读取状态、最终可见回复与用量；跨会话返回 `INVOCATION_NOT_OWNED`。 |
 | `codex_cancel` | `invocation_id` | 取消当前 DSH 会话拥有的运行中 Codex 回合。 |
-| `codex_status` | 无 | 返回当前 DSH 会话的逻辑线程、状态、当前 invocation 与终端生命周期摘要。 |
-| `codex_history` | 可选 `max_chars`（256..64000） | 读取当前会话可见交互缓存尾部，不含隐藏推理。 |
-| `codex_usage` | 可选 `invocation_id` | 返回该 invocation 的官方可见事件用量，或明确不可用；不伪造费用。 |
+| `codex_status` | `cli` 可选（`codex1`／`codex2`，默认 `codex1`） | 返回当前 DSH 会话对应 Codex 通道的逻辑线程、状态、当前 invocation 与终端生命周期摘要。 |
+| `codex_history` | `cli` 可选（`codex1`／`codex2`，默认 `codex1`）；可选 `max_chars`（256..64000） | 读取当前会话对应 Codex 通道可见交互缓存尾部，不含隐藏推理。 |
+| `codex_usage` | `cli` 可选（`codex1`／`codex2`，默认 `codex1`）；可选 `invocation_id` | 返回该 Codex invocation 的官方可见事件用量，或明确不可用；不伪造费用。 |
 
 Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。默认传输为 `app-server`；可显式回退到一次性 `exec --json` / `exec resume`，该回退不支持 `codex_interject`，会返回 `INTERJECTION_UNSUPPORTED`。
 
@@ -235,7 +231,13 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 
 | 工具 | 参数 | 作用 |
 | --- | --- | --- |
-| `antigravity_consult` | `prompt` 必填；可选 `task_kind:'advice'\|'writing'`、`request_id` | 使用已安装官方 `agy` 在 `stream-json` print 模式完成一轮，增量写入专用终端并最终返回可见回复与官方 usage；同一 DSH 会话自动续聊同一 Antigravity 会话。该通道当前不支持中途插话。 |
+| `antigravity_consult` | `cli` 可选（`agy1`／`agy2`，默认 `agy1`）；`prompt` 必填；可选 `task_kind:'advice'\|'writing'`、`request_id` | 使用对应 Antigravity CLI 在 `stream-json` print 模式完成一轮，增量写入专用终端并最终返回可见回复与官方 usage；同一 DSH 会话自动续聊对应原生会话。该通道当前不支持中途插话。 |
+
+### Claude Code
+
+| 工具 | 参数 | 作用 |
+| --- | --- | --- |
+| `claude_consult` | `cli` 必填（`cc1` 官方登录／`cc2` 隔离 API3）；`prompt` 必填；可选 `task_kind:'advice'\|'writing'`、`request_id` | 通过 Claude Code `--print --output-format stream-json` 运行；固定仅工作区读（`Read/Glob/Grep`，无写入与 Bash），两路不静默回退。 |
 
 ### 账户余量与网络共用工具
 
@@ -245,11 +247,13 @@ Codex `reasoning_effort` 取官方支持的档位：`none`、`minimal`、`low`�
 | --- | --- | --- |
 | `codex_quota` | 无 | 先实际刷新官方 Codex 余量并写盘，再返回 Codex 的 5 小时／周剩余百分比、重置时间与 plan；缺失窗口为 `null`。不发送模型 prompt。 |
 | `antigravity_quota` | 无 | 先实际刷新官方 `agy usage --json` 余量并写盘，再返回 Antigravity 的对应窗口；当前部分档位只有周额度，5 小时为 `null`。 |
+| `claude_quota` | 无 | 刷新并返回 `cc1` 官方 Claude Code 余量 provider；`cc2` 不查询。当前未验证登录时返回 unavailable／`LOGIN_REQUIRED`，不阻断其他路。 |
+| `adv_lanes` | 无 | 只读返回六路公开运行状态、供应商关联、配置应用状态与在线状态，不启动 CLI。 |
 | `adv_ip_check` | 无 | 手动只读观测实际外链归属，返回 `ok/country/isUS/services/available/source/checked_at/attributions`。三源至少两个成功且一致时 `ok:true`；`isUS` 仅表示地理归属美国，不是门控或颜色依据。`services.chatgpt`／`services.gemini` 按官方区域可用性分类；只有两者都不可用才在界面标红。绝不阻断或切节点。 |
 | `adv_clash_nodes` | 无 | agent 主动读取配置的 Clash 选择器：返回当前节点与全部可选节点名。只读，不自动启动 CLI 或切换。 |
 | `adv_clash_select` | `node:string` 必填 | agent 自主选择一个当前列出的节点名，调用本地 Clash API 后回读。任何列出节点都允许，无美国策略、无自动重试、轮换或回退；只做这一动作，是否切换由 agent 决定。 |
 
-所有工具严格验证有限参数：未知键、控制字符、非法枚举、越界 ID／数字或非文本 prompt 都会被拒绝。共享能力使用 `adv_` 前缀，后端专属能力分别使用 `codex_`、`antigravity_` 前缀。同一 DSH 会话同一时刻只允许一个运行中的 Advisor 回合；并发调用返回 `ADVISOR_BUSY`。
+所有工具严格验证有限参数：未知键、控制字符、非法枚举、越界 ID／数字或非文本 prompt 都会被拒绝。共享能力使用 `adv_` 前缀，后端专属能力分别使用 `codex_`、`antigravity_`、`claude_` 前缀。旧 `codex_*` 无 `cli` 参数时默认 `codex1`，旧 `antigravity_consult` 无 `cli` 时默认 `agy1`；`claude_consult.cli` 必填。同一 DSH 会话同一时刻只允许一个运行中的 Advisor 回合；并发调用返回 `ADVISOR_BUSY`。
 
 ## UI 行为
 
@@ -406,7 +410,7 @@ adv_clash_select({node}) ──▶ Clash API 选择这唯一节点 ──▶ 回
 | `codex.transport`／`DSH_ADVISOR_CODEX_TRANSPORT` | `app-server`（默认）或 `exec` |
 | `codex.codexExecutable`／`codex.command` | 官方 Codex CLI 路径或命令；默认在 Windows 用户本地安装的 bundled `codex.exe` 中查找 |
 | `codex.codexHome`／`DSH_ADVISOR_CODEX_HOME` | Codex 自己的配置目录，默认 `~/.codex`；插件不读取其中凭据 |
-| `codex.sandbox` | 请求 Codex Harness 使用的原生权限模式：`read-only`、`workspace-write`（默认）、`danger-full-access`；解释权归 Codex Harness |
+| `codex.sandbox` | Codex 原生权限模式：`read-only`、`workspace-write`（默认）、`danger-full-access`；默认 `workspace-write` 在插件内固定为严格工作区写（`codex2` 走 MXC 并排除 `Temp/TMP`，`codex1` 以 `approvalPolicy=never` 并排除 `Temp/TMP`） |
 | `codex.model`／`DSH_ADVISOR_CODEX_MODEL`、`codex.reasoningEffort`／`DSH_ADVISOR_CODEX_EFFORT` | 默认模型与思考档；未指定模型时用官方 CLI 默认，适配器默认请求 `xhigh` |
 | `codex.cwd`、`codex.env`、`codex.baseArgs` | 可选工作目录、附加环境与附加参数；通常不需要，Advisor cwd 默认取调用 DSH 会话的真实工作区 |
 | `antigravity.command`、`antigravity.antigravityExecutable` | 官方 Antigravity CLI 路径；Windows 默认 `%LOCALAPPDATA%/agy/bin/agy.exe` |
@@ -423,16 +427,22 @@ adv_clash_select({node}) ──▶ Clash API 选择这唯一节点 ──▶ 回
 
 ```bash
 npm run check       # 所有 lib 与测试脚本的 Node 语法检查
-npm test            # Node 内置测试运行器，离线 mock；2026-12-24 dev34 复测：`tests/run-tests.mjs` 41/41、`node --test` 三文件 20/20，共 61 项通过
+npm test            # Node 内置测试运行器（包含 cli-updater 套件；本机受杀毒/同步环境影响时可能挂起，可单独运行下列子集）
+node --test tests/av-multilane.test.mjs tests/lifecycle-slots.test.mjs tests/ope-standby-gate.test.mjs tests/lifecycle-hardening.test.mjs tests/visible-journal.test.mjs tests/permissions.test.mjs
+node tests/run-tests.mjs
 ```
 
-离线回归覆盖：有限参数／未知键／控制字符拒绝、Role／语言策略、模型档位与线程映射、隐藏 reasoning 隔离、typed journal 持久化、多会话隔离、取消停止续聊、余量解析、持久化、仅对应provider回复交付强制刷新该provider、手动↻强制刷新双侧、未到期另一侧不被回复连带启动、逐provider并发隔离、失败取消重复读取回收均不刷新、侧栏每10秒只读磁盘 GET 且 display 不覆盖额度、自动轮询不发 POST、点击↻立即强制更新并写盘、自然内联流固定200px进度条/透明定宽分隔/悬停预计倒计时、工具16项与仅 agent 显式 Clash 操作、自由选非美国节点、无策略重试回退、实际外链多源归属、ChatGPT／Gemini 地区分类、单方不可用不红、双方不可用才红、失败灰色不阻断、指南同源注入与四份角色卷、额度探针PID排除、权限与会话隔离、客户端文案。
+2027-01-02 实测：`npm run check`、`git diff --check` 通过；`tests/visible-journal.test.mjs` 12/12、`tests/permissions.test.mjs` 2/2、非 `cli-updater` node:test 五套件 78/78 通过；legacy `tests/run-tests.mjs` 46/47，唯一失败是既有配额测试固定日期 `2026-12-31` 过期。`cli-updater` 套件本轮未重跑（本机杀毒/同步环境创建伪 `claude.exe` 时挂起，非断言失败）。
+
+离线回归覆盖：六路可见日志与脱敏、历史配色一致、Codex／Claude 权限参数、有限参数／未知键／控制字符拒绝、Role／语言策略、模型档位与线程映射、隐藏 reasoning 隔离、typed journal 持久化、多会话隔离、取消停止续聊、余量解析、持久化、仅对应provider回复交付强制刷新该provider、手动↻强制刷新双侧、未到期另一侧不被回复连带启动、逐provider并发隔离、失败取消重复读取回收均不刷新、侧栏每10秒只读磁盘 GET 且 display 不覆盖额度、自动轮询不发 POST、点击↻立即强制更新并写盘、自然内联流固定200px进度条/透明定宽分隔/悬停预计倒计时、工具19项（含 claude_consult／claude_quota／adv_lanes）与仅 agent 显式 Clash 操作、自由选非美国节点、无策略重试回退、实际外链多源归属、ChatGPT／Gemini 地区分类、单方不可用不红、双方不可用才红、失败灰色不阻断、指南同源注入与四份角色卷、额度探针PID排除、权限与会话隔离、客户端文案。
 
 `tests/live-*.mjs` 为 opt-in 真实 CLI 测试，会消耗真实账号额度并访问外部 Harness，不属于 `npm test`。运行前自行审查参数与隔离工作区；插件不会替你选择或校验节点。
 
 ## 已知限制
 
-- 版本为 `2.1.4`：纠正 2.1.3 的过度到期门控。已交付 ADV 回复强制刷新对应 provider；手动↻强制刷新双侧；显式额度工具强制刷新自身 provider。重置时间只用于悬停倒计时，不再阻止周期内百分比更新。
+- `cc1` 官方登录路当前缺可启动的 `claude` 可执行文件（`CLAUDE_SPAWN_FAILED`），额度查询可能为 `unavailable`／`LOGIN_REQUIRED`；`cc2` 固定为仅工作区读，且 Claude 工具被拒时模型文字仍可能假称成功，应以实际文件系统结果为准。
+- `codex2` 的严格 `workspace-write` 依赖同批沙箱伴随程序与 Windows MXC 可用；更新器只替换 `codex.exe`，CLI 更新后需重新同步伴随程序。`codex1/codex2/cc1/cc2` 的适配器修改需在无活动 ADV 的维护窗口重载/重启 DSH 后才在线生效。
+- `agy1/agy2` 权限规则由各自 CLI 的 `config/config.json` 与 `antigravity-cli/settings.json` 承载，插件不会每次重写；当前磁盘只读规则覆盖本机固定盘 `C:`、`D:`、`N:`，新增盘符需补对应 `read_file(<drive>:\)`。清理或重建对应 home 后需重新应用。
 - Windows 为主要实测平台；进程活跃检测与进程树取消依赖 Windows 工具。其他系统未作为公开支持目标；在其他系统上进程检测按不确定处理（偏亮），不使用 Clash 控制器的功能全部正常工作；只有 agent 主动调用节点工具时需要控制器可访问。
 - Clash 集成按 Clash Verge 默认运行时布局实现，组名与 API 位置可覆盖；控制器 secret 来源或控制 API 不同的其他 Clash 客户端尚未验证。
 - Antigravity 通道是每轮官方 `agy --print` 的一次性进程，当前无中途 steer；超时或取消会终止本插件拥有的子进程。
@@ -443,12 +453,3 @@ npm test            # Node 内置测试运行器，离线 mock；2026-12-24 dev3
 ## 许可
 
 MIT。详见 [LICENSE](LICENSE)。
-
-
-### 2.1.5 到期悬停刷新源
-- 悬停超期进度条是用户手动触发的惰性刷新源：onMouseEnter读取当前时间与该窗口resets_at，严格超期才POST hover-refresh一次；同次连续悬停按provider/window/reset守卫，不重复；移出清理守卫。未来/缺失/无效reset不请求。hover仅强制所属provider，与手动↻双侧强制、回复交付单侧强制、agent显式工具各自强制并列；不在到期时自动请求，读取与GET仍不启动CLI。
-
-
-### 2.2.3 额度面板只在 Advisor 标签打开时运行；Codex额度冷启动预算
-- **不强制打开侧边栏或Advisor标签**：客户端不注入`sidebarRight`、不调用`openTab`；只在用户实际打开Advisor标签、面板挂载后立即GET `/quota`并每10秒只读轮询；关闭标签后停止，不依赖/不触发任何CLI。
-- **Codex额度为空的根因**：真实快照09:22Z记录`Codex quota RPC timed out: account/read`；官方app-server冷启动实测18.6–19.3秒，原12秒RPC超时误判不可用。额度查询默认超时统一提高到60秒；2026-12-24实测生产QuotaMonitor耗时19.343秒取得Codex plus 5小时剩余60.0%、周83%，写回真实磁盘revision365，Codex/Agy均ok。
